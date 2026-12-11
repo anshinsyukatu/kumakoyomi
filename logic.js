@@ -1,5 +1,5 @@
 /*
- * くま暦 v0.4 ロジック（純粋関数）
+ * くま暦 v0.5 ロジック（純粋関数）
  * ブラウザ（window.KumaKoyomi）と Node（module.exports）の両方で読める。
  * 日付はすべて "YYYY-MM-DD" 文字列、時刻は "HH:MM" 文字列で扱う（タイムゾーン事故を避けるため）。
  */
@@ -79,7 +79,28 @@
     if (ev.repeat === "monthly" || ev.repeat === "yearly") return "monthly";
     return "none";
   }
-  function colorFor(ev) { return KIND_COLORS[kindKeyFor(ev)]; }
+  /*
+   * 予定ごとの色（v0.5）：ev.color は 'auto'（既定、種類の色）または色キー。
+   * 選べる色は種類色と同じ7色だけ（コントラスト確認済みの色のみ）。
+   * フィールドなし・不正値は auto として扱う（既存データ互換）。
+   */
+  var EVENT_COLORS = {
+    brown: "#8C4A12",  /* 茶（毎日と同じ） */
+    blue: "#1256A0",   /* 青（毎週と同じ） */
+    green: "#1B6B3A",  /* 緑（毎月と同じ） */
+    purple: "#6A1B9A", /* 紫（不定期と同じ） */
+    red: "#B71C1C",    /* 赤（期限と同じ） */
+    pink: "#AD1457",   /* 桃（最終と同じ） */
+    normal: "#3A352D"  /* 通常（単発と同じ） */
+  };
+  function colorKeyFor(ev) {
+    return ev && Object.prototype.hasOwnProperty.call(EVENT_COLORS, ev.color)
+      ? ev.color : "auto";
+  }
+  function colorFor(ev) {
+    var key = colorKeyFor(ev);
+    return key === "auto" ? KIND_COLORS[kindKeyFor(ev)] : EVENT_COLORS[key];
+  }
   /* 月カレンダーの丸：その日の発生分の色を最大5つまで（6件以上は5つで止める） */
   function dotsFor(occurrences, max) {
     var limit = max == null ? 5 : max;
@@ -311,7 +332,7 @@
     var lines = [
       "BEGIN:VCALENDAR",
       "VERSION:2.0",
-      "PRODID:-//hiro//kumakoyomi v0.4//JA",
+      "PRODID:-//hiro//kumakoyomi v0.5//JA",
       "CALSCALE:GREGORIAN",
       "BEGIN:VTIMEZONE",
       "TZID:Asia/Tokyo",
@@ -347,6 +368,9 @@
       }
       lines.push("SUMMARY:" + escapeText((icon ? icon + " " : "") + ev.title));
       if (ev.note) lines.push("DESCRIPTION:" + escapeText(ev.note));
+      /* 予定ごとの色（v0.5）：auto以外だけ独自プロパティで残す */
+      var colorKey = colorKeyFor(ev);
+      if (colorKey !== "auto") lines.push("X-KUMAKOYOMI-COLOR:" + colorKey);
       alarmDaysFor(ev).forEach(function (days) {
         lines.push("BEGIN:VALARM");
         lines.push("ACTION:DISPLAY");
@@ -386,6 +410,7 @@
    * （RRULE がある場合は繰り返しは RRULE を正とする）。
    * VALARM があれば notify='on'、なければ 'off'（元の通知設定を保つため。
    * auto で書き出したものは、通知が付いたものは on、付かなかったものは off になる）。
+   * X-KUMAKOYOMI-COLOR があれば color に復元（不正値は auto）、なければ auto。
    * id は付けない（呼び出し側で付ける）。
    */
   function parseICS(text) {
@@ -440,6 +465,9 @@
         });
       } else if (name === "DESCRIPTION") {
         cur.note = unescapeText(value);
+      } else if (name === "X-KUMAKOYOMI-COLOR") {
+        var ck = value.trim().toLowerCase();
+        cur.color = Object.prototype.hasOwnProperty.call(EVENT_COLORS, ck) ? ck : "auto";
       }
     });
     events.forEach(function (ev) {
@@ -449,6 +477,7 @@
       if (ev.time === undefined) ev.time = "";
       if (!ev.note) ev.note = "";
       ev.notify = ev._hasAlarm ? "on" : "off";
+      if (!ev.color) ev.color = "auto";
       delete ev._repeatHint;
       delete ev._hasAlarm;
     });
@@ -460,6 +489,7 @@
     parseDate: parseDate, daysInMonth: daysInMonth, fmtDate: fmtDate,
     addDays: addDays, diffDays: diffDays, weekday: weekday, todayStr: todayStr,
     iconFor: iconFor, KIND_COLORS: KIND_COLORS, kindKeyFor: kindKeyFor,
+    EVENT_COLORS: EVENT_COLORS, colorKeyFor: colorKeyFor,
     colorFor: colorFor, dotsFor: dotsFor,
     expandEvent: expandEvent, occurrencesFor: occurrencesFor,
     remainingLabel: remainingLabel, noticeStage: noticeStage,

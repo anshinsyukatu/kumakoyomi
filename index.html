@@ -10,7 +10,7 @@
 <meta name="theme-color" content="#f0dcbc" />
 <title>くま暦</title>
 <style>
-  /* くま暦 v0.4
+  /* くま暦 v0.5
      配色は家族ルック：背景は白、カードは「くまカラー」#f0dcbc、文字 #3a352d、アクセント #8c4a12。
      種類ごとの文字色（logic.js KIND_COLORS）：毎日#8C4A12／毎週#1256A0／毎月#1B6B3A／
      不定期#6A1B9A／期限#B71C1C／最終#AD1457。全色、白地とくまカラー地の両方で4.5:1以上。
@@ -76,7 +76,7 @@
   }
   .empty-note{color:#6B6151;font-size:13px;padding:2px 4px}
 
-  /* 予定の行（文字色は種類の色で統一。色はインライン指定） */
+  /* 予定の行（文字色は選んだ色で統一。自動なら種類の色。色はインライン指定） */
   .occ{
     background:#FFFFFF;border:1px solid #DECFA6;border-radius:12px;
     padding:7px 10px;margin-top:6px;display:flex;gap:10px;align-items:center;
@@ -122,6 +122,16 @@
   .form-grid .full{grid-column:1 / -1}
   .form-grid label{display:block;font-size:12.5px;color:#6B6151;margin-bottom:3px}
   .form-hint{font-size:12px;color:#6B6151;margin-top:3px}
+
+  /* 色の選択（自動＋7色。●はその色、選択中はくまカラー地＋太枠） */
+  .color-choices{display:flex;flex-wrap:wrap;gap:6px}
+  .color-choice{
+    background:#FFFFFF;color:#3A352D;border:1.6px solid #C9B98F;border-radius:999px;
+    padding:6px 12px;font-size:13.5px;font-weight:700;
+    display:inline-flex;align-items:center;gap:5px;
+  }
+  .color-choice .cdot{font-size:15px;line-height:1}
+  .color-choice.selected{background:#F0DCBC;color:#3A352D;border:2.2px solid #3A352D;padding:5.4px 11.4px}
 
   /* 月ビュー */
   .month-nav{display:flex;align-items:center;gap:8px;margin-top:8px}
@@ -194,6 +204,8 @@
     input[type="text"],input[type="date"],input[type="time"],select,textarea{
       background-color:#FFFFFF;color:#3A352D;border-color:#C9B98F;
     }
+    .color-choice{background:#FFFFFF;color:#3A352D;border-color:#C9B98F}
+    .color-choice.selected{background:#F0DCBC;color:#3A352D;border-color:#3A352D}
     .month-nav .month-label{color:#3A352D}
     .month-nav button{background:#FFFFFF;color:#3A352D;border-color:#C9B98F}
     .cal-dow{color:#6B6151}
@@ -214,7 +226,7 @@
   <header class="top">
     <h1>くま暦<span class="bear-c" role="img" aria-label="くまま"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6.8" cy="5.4" r="2.7" fill="currentColor"/><circle cx="17.2" cy="5.4" r="2.7" fill="currentColor"/><path d="M12 20.8c-4.3 0-7-2.6-7-6.2C5 10.7 8.1 7.5 12 7.5s7 3.2 7 7.1c0 3.6-2.7 6.2-7 6.2Z" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linejoin="round"/><circle cx="9.4" cy="13.3" r="1.1" fill="currentColor"/><circle cx="14.6" cy="13.3" r="1.1" fill="currentColor"/><path d="M10.1 16.2c.6.5 1.2.8 1.9.8s1.3-.3 1.9-.8" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/></svg></span></h1>
     <p class="tagline">Museの予定だけのカレンダー<br />データは端末の中だけ・無登録・無料</p>
-    <span class="ver">v0.4</span>
+    <span class="ver">v0.5</span>
   </header>
 
   <nav class="tabs" id="tabs">
@@ -277,6 +289,11 @@
         <div class="form-hint">自動は、⏳期限・🎬最終が14日前から、📅毎週が前日19時に知らせます。通知が付く予定には🔔が付きます。</div>
       </div>
       <div class="full">
+        <label>色</label>
+        <div class="color-choices" id="f-color-choices"></div>
+        <div class="form-hint">自動は種類の色。選ぶと、その予定だけ文字と丸の色が変わります。</div>
+      </div>
+      <div class="full">
         <label for="f-note">メモ（任意）</label>
         <textarea id="f-note" rows="2"></textarea>
       </div>
@@ -304,6 +321,14 @@
     ["daily", "🔁 毎日"], ["weekly", "📅 毎週"], ["monthly", "🗓 毎月"],
     ["irregular", "🔀 不定期"], ["deadline", "⏳ 期限"], ["final", "🎬 最終"]
   ];
+  /* 色の選択肢（v0.5）：自動＋種類色と同じ7色 */
+  var COLOR_CHOICES = [
+    ["auto", "自動", "#6B6151"], ["brown", "茶", K.EVENT_COLORS.brown],
+    ["blue", "青", K.EVENT_COLORS.blue], ["green", "緑", K.EVENT_COLORS.green],
+    ["purple", "紫", K.EVENT_COLORS.purple], ["red", "赤", K.EVENT_COLORS.red],
+    ["pink", "桃", K.EVENT_COLORS.pink], ["normal", "通常", K.EVENT_COLORS.normal]
+  ];
+  var formColor = "auto";
 
   var events = load(EV_KEY, []);
   var view = "month";
@@ -494,6 +519,14 @@
   }
 
   /* ---------- フォーム ---------- */
+  function renderColorChoices() {
+    document.getElementById("f-color-choices").innerHTML = COLOR_CHOICES.map(function (c) {
+      return '<button type="button" class="color-choice' +
+        (formColor === c[0] ? " selected" : "") +
+        '" data-action="color" data-color="' + c[0] + '">' +
+        '<span class="cdot" style="color:' + c[2] + '">●</span>' + c[1] + "</button>";
+    }).join("");
+  }
   function openForm(ev) {
     editingId = ev ? ev.id : null;
     document.getElementById("form-title").textContent = ev ? "予定を編集" : "予定を追加";
@@ -504,6 +537,8 @@
     document.getElementById("f-until").value = ev ? (ev.repeatUntil || "") : "";
     document.getElementById("f-kind").value = ev ? ev.kind : "auto";
     document.getElementById("f-notify").value = ev ? K.notifyFor(ev) : "auto";
+    formColor = ev ? K.colorKeyFor(ev) : "auto";
+    renderColorChoices();
     document.getElementById("f-note").value = ev ? (ev.note || "") : "";
     document.getElementById("f-delete").hidden = !ev;
     var card = document.getElementById("form-card");
@@ -529,7 +564,8 @@
     if (repeat === "none") until = "";
     if (until && until < date) { toast("終了日が開始日より前です"); return; }
     var data = { title: title, date: date, time: time || "", repeat: repeat,
-                 repeatUntil: until || "", kind: kind, notify: notify, note: note };
+                 repeatUntil: until || "", kind: kind, notify: notify,
+                 color: formColor, note: note };
     if (editingId) {
       events = events.map(function (ev) {
         return ev.id === editingId ? Object.assign({}, ev, data) : ev;
@@ -616,6 +652,7 @@
       var ev = events.filter(function (x) { return x.id === btn.dataset.id; })[0];
       if (ev) openForm(ev);
     }
+    else if (action === "color") { formColor = btn.dataset.color; renderColorChoices(); }
     else if (action === "save") saveForm();
     else if (action === "cancel") closeForm();
     else if (action === "delete") deleteCurrent();
