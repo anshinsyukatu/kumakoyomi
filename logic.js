@@ -1,5 +1,5 @@
 /*
- * くま暦 v0.3 ロジック（純粋関数）
+ * くま暦 v0.4 ロジック（純粋関数）
  * ブラウザ（window.KumaKoyomi）と Node（module.exports）の両方で読める。
  * 日付はすべて "YYYY-MM-DD" 文字列、時刻は "HH:MM" 文字列で扱う（タイムゾーン事故を避けるため）。
  */
@@ -311,7 +311,7 @@
     var lines = [
       "BEGIN:VCALENDAR",
       "VERSION:2.0",
-      "PRODID:-//hiro//kumakoyomi v0.3//JA",
+      "PRODID:-//hiro//kumakoyomi v0.4//JA",
       "CALSCALE:GREGORIAN",
       "BEGIN:VTIMEZONE",
       "TZID:Asia/Tokyo",

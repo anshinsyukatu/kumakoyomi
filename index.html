@@ -10,7 +10,7 @@
 <meta name="theme-color" content="#f0dcbc" />
 <title>くま暦</title>
 <style>
-  /* くま暦 v0.3
+  /* くま暦 v0.4
      配色は家族ルック：背景は白、カードは「くまカラー」#f0dcbc、文字 #3a352d、アクセント #8c4a12。
      種類ごとの文字色（logic.js KIND_COLORS）：毎日#8C4A12／毎週#1256A0／毎月#1B6B3A／
      不定期#6A1B9A／期限#B71C1C／最終#AD1457。全色、白地とくまカラー地の両方で4.5:1以上。
@@ -214,7 +214,7 @@
   <header class="top">
     <h1>くま暦<span class="bear-c" role="img" aria-label="くまま"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6.8" cy="5.4" r="2.7" fill="currentColor"/><circle cx="17.2" cy="5.4" r="2.7" fill="currentColor"/><path d="M12 20.8c-4.3 0-7-2.6-7-6.2C5 10.7 8.1 7.5 12 7.5s7 3.2 7 7.1c0 3.6-2.7 6.2-7 6.2Z" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linejoin="round"/><circle cx="9.4" cy="13.3" r="1.1" fill="currentColor"/><circle cx="14.6" cy="13.3" r="1.1" fill="currentColor"/><path d="M10.1 16.2c.6.5 1.2.8 1.9.8s1.3-.3 1.9-.8" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/></svg></span></h1>
     <p class="tagline">Museの予定だけのカレンダー<br />データは端末の中だけ・無登録・無料</p>
-    <span class="ver">v0.3</span>
+    <span class="ver">v0.4</span>
   </header>
 
   <nav class="tabs" id="tabs">
@@ -270,9 +270,9 @@
       <div class="full">
         <label for="f-notify">通知（.ics書き出し時に反映）</label>
         <select id="f-notify">
-          <option value="auto">自動</option>
-          <option value="on">あり（前日19時）</option>
           <option value="off">なし</option>
+          <option value="on">あり（前日19時）</option>
+          <option value="auto">自動</option>
         </select>
         <div class="form-hint">自動は、⏳期限・🎬最終が14日前から、📅毎週が前日19時に知らせます。通知が付く予定には🔔が付きます。</div>
       </div>
