@@ -1,5 +1,5 @@
 /*
- * くま暦 v0.5 ロジック（純粋関数）
+ * くま暦 v0.6 ロジック（純粋関数）
  * ブラウザ（window.KumaKoyomi）と Node（module.exports）の両方で読める。
  * 日付はすべて "YYYY-MM-DD" 文字列、時刻は "HH:MM" 文字列で扱う（タイムゾーン事故を避けるため）。
  */
@@ -37,6 +37,19 @@
     return fmtDate(t.getUTCFullYear(), t.getUTCMonth() + 1, t.getUTCDate());
   }
   function addDays(s, n) { return fromSerial(toSerial(s) + n); }
+  /*
+   * 表示日の前後移動（v0.6）：unit は 'day'（±1日）/ 'week'（±7日）、
+   * dir は -1（前）/ +1（次）。月またぎ・年またぎは addDays が処理する。
+   */
+  function shiftDate(s, unit, dir) {
+    return addDays(s, (unit === "week" ? 7 : 1) * (dir < 0 ? -1 : 1));
+  }
+  /* その日から7日分の日付（週ビューの表示範囲） */
+  function weekDates(start) {
+    var out = [];
+    for (var i = 0; i < 7; i++) out.push(addDays(start, i));
+    return out;
+  }
   /* b - a の日数 */
   function diffDays(a, b) { return toSerial(b) - toSerial(a); }
   function weekday(s) { /* 0=日 */
@@ -285,14 +298,31 @@
     if (!ev.time) return icsDate(ev.repeatUntil);
     return icsDate(ev.repeatUntil) + "T145959Z";
   }
-  /* 「N日前の19:00」に鳴る TRIGGER（開始時刻からの相対） */
+  /*
+   * 通知の時刻（v0.6）：ev.notifyTime は "HH:MM"（既定 "19:00"）。
+   * 通知が「あり」の時だけ選べる時刻で、通常の予定は前日のその時刻、
+   * ⏳期限・🎬最終は14・7・3・1日前の各その時刻に知らせる。
+   * 「自動」では時刻を選ばせず従来どおり19時。フィールドなし・不正値は19:00。
+   */
+  function notifyTimeFor(ev) {
+    var t = ev && ev.notifyTime;
+    if (typeof t === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(t)) return t;
+    return "19:00";
+  }
+  /* 実際に鳴る時刻：「あり」なら選んだ時刻、「自動」は19時固定 */
+  function alarmTimeFor(ev) {
+    return notifyFor(ev) === "on" ? notifyTimeFor(ev) : "19:00";
+  }
+  /* 「N日前の alarmTimeFor」に鳴る TRIGGER（開始時刻からの相対） */
   function triggerBefore(ev, daysBefore) {
     var startMin = 0;
     if (ev.time) {
       var p = ev.time.split(":");
       startMin = (+p[0]) * 60 + (+p[1]);
     }
-    var offsetMin = -(daysBefore * 1440) + (19 * 60 - startMin); /* 負の値 */
+    var ap = alarmTimeFor(ev).split(":");
+    var alarmMin = (+ap[0]) * 60 + (+ap[1]);
+    var offsetMin = -(daysBefore * 1440) + (alarmMin - startMin); /* 負の値 */
     var total = -offsetMin;
     var d = Math.floor(total / 1440);
     var h = Math.floor((total % 1440) / 60);
@@ -310,8 +340,8 @@
   /*
    * 通知設定（v0.3）：ev.notify は 'auto'（既定）/ 'on' / 'off'。
    * フィールドなし・不正値は auto として扱う（既存データ互換）。
-   * auto：⏳期限・🎬最終は14・7・3・1日前、📅毎週は前日、それ以外はなし。
-   * on  ：⏳/🎬は4段階、それ以外は前日19時。
+   * auto：⏳期限・🎬最終は14・7・3・1日前、📅毎週は前日、それ以外はなし（時刻は19時固定）。
+   * on  ：⏳/🎬は4段階、それ以外は前日。時刻は notifyTime（既定19:00）で選べる（v0.6）。
    * off ：通知なし。
    * .ics書き出しのVALARMと、一覧の🔔表示はこの判定を共用する。
    */
@@ -332,7 +362,7 @@
     var lines = [
       "BEGIN:VCALENDAR",
       "VERSION:2.0",
-      "PRODID:-//hiro//kumakoyomi v0.5//JA",
+      "PRODID:-//hiro//kumakoyomi v0.6//JA",
       "CALSCALE:GREGORIAN",
       "BEGIN:VTIMEZONE",
       "TZID:Asia/Tokyo",
@@ -404,12 +434,55 @@
     }
     return { date: date, time: pad2(hh) + ":" + pad2(mm) };
   }
+  /* TRIGGER の相対期間（例 -P1DT5H / -PT15M / -P1W）→ 開始からの分数（負）。読めなければ null */
+  function parseTriggerDuration(value) {
+    var m = /^([+-])?P(?:(\d+)W|(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?)$/
+      .exec(String(value || "").trim());
+    if (!m) return null;
+    if (m[2] === undefined && m[3] === undefined && m[4] === undefined &&
+        m[5] === undefined && m[6] === undefined) return null;
+    var min = (+(m[2] || 0)) * 7 * 1440 + (+(m[3] || 0)) * 1440 +
+      (+(m[4] || 0)) * 60 + (+(m[5] || 0)) + Math.floor((+(m[6] || 0)) / 60);
+    return m[1] === "+" ? min : -min;
+  }
+  /*
+   * VALARM の TRIGGER から通知の時刻を復元する（v0.6）。
+   * 開始日より前の日に鳴るものだけを対象にする（当日・開始後の通知は
+   * 「前日の時刻」という形に直せないため既定19:00のまま）。
+   * 複数あって時刻が食い違う場合は、開始に最も近い通知の時刻を採る。
+   */
+  function restoreNotifyTime(ev) {
+    if (!ev.date || !ev._triggers || !ev._triggers.length) return "19:00";
+    var startSerial = toSerial(ev.date);
+    var startMin = 0;
+    if (ev.time) {
+      var p = ev.time.split(":");
+      startMin = (+p[0]) * 60 + (+p[1]);
+    }
+    var best = null; /* {totalMin, time} 開始に最も近い候補 */
+    ev._triggers.forEach(function (tr) {
+      var totalMin, time;
+      if (tr.offsetMin !== undefined) {
+        totalMin = startSerial * 1440 + startMin + tr.offsetMin;
+      } else if (tr.absDate) {
+        var ap = tr.absTime.split(":");
+        totalMin = toSerial(tr.absDate) * 1440 + (+ap[0]) * 60 + (+ap[1]);
+      } else return;
+      var alarmSerial = Math.floor(totalMin / 1440);
+      if (alarmSerial >= startSerial) return;
+      var tod = totalMin - alarmSerial * 1440;
+      time = pad2(Math.floor(tod / 60)) + ":" + pad2(tod % 60);
+      if (!best || totalMin > best.totalMin) best = { totalMin: totalMin, time: time };
+    });
+    return best ? best.time : "19:00";
+  }
   /*
    * .ics テキスト → {events, skipped}
    * SUMMARY 先頭の頻度アイコンは剥がして kind/repeat に反映する
    * （RRULE がある場合は繰り返しは RRULE を正とする）。
    * VALARM があれば notify='on'、なければ 'off'（元の通知設定を保つため。
    * auto で書き出したものは、通知が付いたものは on、付かなかったものは off になる）。
+   * TRIGGER から復元できれば notifyTime に入れる（できなければ既定19:00。v0.6）。
    * X-KUMAKOYOMI-COLOR があれば color に復元（不正値は auto）、なければ auto。
    * id は付けない（呼び出し側で付ける）。
    */
@@ -426,7 +499,25 @@
       if (!cur) return;
       if (line === "BEGIN:VALARM") { inAlarm = true; cur._hasAlarm = true; return; }
       if (line === "END:VALARM") { inAlarm = false; return; }
-      if (inAlarm) return;
+      if (inAlarm) {
+        var tidx = line.indexOf(":");
+        if (tidx >= 0) {
+          var tparts = line.slice(0, tidx).split(";");
+          if (tparts[0].toUpperCase() === "TRIGGER") {
+            var tvalue = line.slice(tidx + 1);
+            var params = tparts.slice(1).join(";").toUpperCase();
+            cur._triggers = cur._triggers || [];
+            if (params.indexOf("VALUE=DATE-TIME") >= 0) {
+              var adt = parseIcsDateTime(tvalue);
+              if (adt && adt.time) cur._triggers.push({ absDate: adt.date, absTime: adt.time });
+            } else if (params.indexOf("RELATED=END") < 0) {
+              var off = parseTriggerDuration(tvalue);
+              if (off !== null) cur._triggers.push({ offsetMin: off });
+            }
+          }
+        }
+        return;
+      }
       var idx = line.indexOf(":");
       if (idx < 0) return;
       var name = line.slice(0, idx).split(";")[0].toUpperCase();
@@ -477,17 +568,26 @@
       if (ev.time === undefined) ev.time = "";
       if (!ev.note) ev.note = "";
       ev.notify = ev._hasAlarm ? "on" : "off";
+      ev.notifyTime = restoreNotifyTime(ev);
       if (!ev.color) ev.color = "auto";
       delete ev._repeatHint;
       delete ev._hasAlarm;
+      delete ev._triggers;
     });
     return { events: events, skipped: skipped };
+  }
+
+  /* ---------- 削除（v0.6） ---------- */
+  /* 該当IDの予定だけを取り除いた新しい配列を返す（元の配列は変えない） */
+  function deleteEvent(events, id) {
+    return (events || []).filter(function (ev) { return ev.id !== id; });
   }
 
   var api = {
     ICONS: ICONS,
     parseDate: parseDate, daysInMonth: daysInMonth, fmtDate: fmtDate,
-    addDays: addDays, diffDays: diffDays, weekday: weekday, todayStr: todayStr,
+    addDays: addDays, shiftDate: shiftDate, weekDates: weekDates,
+    diffDays: diffDays, weekday: weekday, todayStr: todayStr,
     iconFor: iconFor, KIND_COLORS: KIND_COLORS, kindKeyFor: kindKeyFor,
     EVENT_COLORS: EVENT_COLORS, colorKeyFor: colorKeyFor,
     colorFor: colorFor, dotsFor: dotsFor,
@@ -495,7 +595,9 @@
     remainingLabel: remainingLabel, noticeStage: noticeStage,
     doneKey: doneKey, notices: notices, sampleEvents: sampleEvents,
     buildICS: buildICS, parseICS: parseICS, foldLine: foldLine, utf8Len: utf8Len,
-    notifyFor: notifyFor, alarmDaysFor: alarmDaysFor, hasNotify: hasNotify
+    notifyFor: notifyFor, alarmDaysFor: alarmDaysFor, hasNotify: hasNotify,
+    notifyTimeFor: notifyTimeFor, alarmTimeFor: alarmTimeFor,
+    triggerBefore: triggerBefore, deleteEvent: deleteEvent
   };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   global.KumaKoyomi = api;

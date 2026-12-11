@@ -10,7 +10,7 @@
 <meta name="theme-color" content="#f0dcbc" />
 <title>くま暦</title>
 <style>
-  /* くま暦 v0.5
+  /* くま暦 v0.6
      配色は家族ルック：背景は白、カードは「くまカラー」#f0dcbc、文字 #3a352d、アクセント #8c4a12。
      種類ごとの文字色（logic.js KIND_COLORS）：毎日#8C4A12／毎週#1256A0／毎月#1B6B3A／
      不定期#6A1B9A／期限#B71C1C／最終#AD1457。全色、白地とくまカラー地の両方で4.5:1以上。
@@ -106,6 +106,9 @@
   .btn.big{width:100%;padding:9px;font-size:15px;margin-top:10px}
   .btn-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
   .btn-row .btn{flex:1;white-space:nowrap}
+  /* 削除は保存と間違えないよう、離した行に置く（v0.6） */
+  .delete-row{margin-top:18px}
+  .delete-row .btn{width:100%}
 
   /* 入力部品（固定色ペア） */
   input[type="text"],input[type="date"],input[type="time"],select,textarea{
@@ -133,13 +136,17 @@
   .color-choice .cdot{font-size:15px;line-height:1}
   .color-choice.selected{background:#F0DCBC;color:#3A352D;border:2.2px solid #3A352D;padding:5.4px 11.4px}
 
-  /* 月ビュー */
-  .month-nav{display:flex;align-items:center;gap:8px;margin-top:8px}
-  .month-nav .month-label{flex:1;text-align:center;font-size:16px;font-weight:800;color:#3A352D}
-  .month-nav button{
+  /* 前後移動（月・今日・週で共通の見た目。v0.6で今日・週にも追加） */
+  .month-nav,.nav-row{display:flex;align-items:center;gap:8px;margin-top:8px}
+  .month-nav .month-label,.nav-row .nav-label{flex:1;text-align:center;font-size:16px;font-weight:800;color:#3A352D}
+  .month-nav button,.nav-row button,.back-row button{
     border:1.6px solid #C9B98F;background:#FFFFFF;color:#3A352D;
     border-radius:999px;padding:3px 12px;font-weight:700;font-size:13px;
   }
+  .back-row{display:flex;justify-content:center;margin-top:6px}
+  .back-row button{background:#F0DCBC;color:#3A352D;border-color:#B39B6D}
+
+  /* 月ビュー */
   .legend{display:flex;flex-wrap:wrap;gap:2px 10px;margin:6px 2px 0;font-size:12px;font-weight:700}
   .cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;margin-top:5px}
   .cal-dow{text-align:center;font-size:11px;font-weight:700;color:#6B6151;padding:1px 0}
@@ -206,8 +213,9 @@
     }
     .color-choice{background:#FFFFFF;color:#3A352D;border-color:#C9B98F}
     .color-choice.selected{background:#F0DCBC;color:#3A352D;border-color:#3A352D}
-    .month-nav .month-label{color:#3A352D}
-    .month-nav button{background:#FFFFFF;color:#3A352D;border-color:#C9B98F}
+    .month-nav .month-label,.nav-row .nav-label{color:#3A352D}
+    .month-nav button,.nav-row button{background:#FFFFFF;color:#3A352D;border-color:#C9B98F}
+    .back-row button{background:#F0DCBC;color:#3A352D;border-color:#B39B6D}
     .cal-dow{color:#6B6151}
     .cal-dow.sun{color:#B71C1C}
     .cal-dow.sat{color:#1256A0}
@@ -226,7 +234,7 @@
   <header class="top">
     <h1>くま暦<span class="bear-c" role="img" aria-label="くまま"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6.8" cy="5.4" r="2.7" fill="currentColor"/><circle cx="17.2" cy="5.4" r="2.7" fill="currentColor"/><path d="M12 20.8c-4.3 0-7-2.6-7-6.2C5 10.7 8.1 7.5 12 7.5s7 3.2 7 7.1c0 3.6-2.7 6.2-7 6.2Z" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linejoin="round"/><circle cx="9.4" cy="13.3" r="1.1" fill="currentColor"/><circle cx="14.6" cy="13.3" r="1.1" fill="currentColor"/><path d="M10.1 16.2c.6.5 1.2.8 1.9.8s1.3-.3 1.9-.8" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/></svg></span></h1>
     <p class="tagline">Museの予定だけのカレンダー<br />データは端末の中だけ・無登録・無料</p>
-    <span class="ver">v0.5</span>
+    <span class="ver">v0.6</span>
   </header>
 
   <nav class="tabs" id="tabs">
@@ -283,10 +291,15 @@
         <label for="f-notify">通知（.ics書き出し時に反映）</label>
         <select id="f-notify">
           <option value="off">なし</option>
-          <option value="on">あり（前日19時）</option>
+          <option value="on">あり</option>
           <option value="auto">自動</option>
         </select>
         <div class="form-hint">自動は、⏳期限・🎬最終が14日前から、📅毎週が前日19時に知らせます。通知が付く予定には🔔が付きます。</div>
+      </div>
+      <div class="full" id="f-notify-time-wrap" hidden>
+        <label for="f-notify-time">通知の時刻</label>
+        <input type="time" id="f-notify-time" value="19:00" />
+        <div class="form-hint">前日のこの時刻に知らせます。⏳期限・🎬最終は14日前・7日前・3日前・前日のこの時刻です。</div>
       </div>
       <div class="full">
         <label>色</label>
@@ -301,7 +314,9 @@
     <div class="btn-row">
       <button type="button" class="btn primary" data-action="save">保存</button>
       <button type="button" class="btn" data-action="cancel">キャンセル</button>
-      <button type="button" class="btn danger" data-action="delete" id="f-delete" hidden>削除</button>
+    </div>
+    <div class="delete-row" id="f-delete-row" hidden>
+      <button type="button" class="btn danger" data-action="delete">この予定を削除</button>
     </div>
   </section>
 
@@ -335,6 +350,8 @@
   var today = K.todayStr();
   var monthCursor = { y: +today.slice(0, 4), m: +today.slice(5, 7) };
   var selectedDate = today;
+  var dayCursor = today;  /* 今日タブの表示日（前日／翌日で移動。v0.6） */
+  var weekCursor = today; /* 週タブの表示開始日（前週／翌週で移動。v0.6） */
   var editingId = null;
   var statusMsg = "";
 
@@ -423,9 +440,23 @@
   }
 
   /* ---------- ビュー ---------- */
+  /* 前後移動の行（月タブと同じ見た目）。戻るボタンは今日／今週以外を表示中だけ */
+  function navRowHtml(prevAction, prevLabel, label, nextAction, nextLabel, backAction, backLabel) {
+    var html = '<div class="nav-row">' +
+      '<button type="button" data-action="' + prevAction + '">← ' + prevLabel + "</button>" +
+      '<div class="nav-label">' + label + "</div>" +
+      '<button type="button" data-action="' + nextAction + '">' + nextLabel + " →</button></div>";
+    if (backAction) {
+      html += '<div class="back-row"><button type="button" data-action="' + backAction + '">' +
+        backLabel + "</button></div>";
+    }
+    return html;
+  }
   function renderToday() {
-    var html = "";
-    var list = K.notices(events, today, []);
+    var html = navRowHtml("day-prev", "前日", dateLabel(dayCursor), "day-next", "翌日",
+      dayCursor !== today ? "day-today" : "", "今日に戻る");
+    if (!events.length) return html + emptyStateHtml();
+    var list = dayCursor === today ? K.notices(events, today, []) : [];
     if (list.length) {
       html += '<section class="notice-card"><h2>お知らせ</h2>';
       list.forEach(function (n) {
@@ -439,12 +470,17 @@
       });
       html += "</section>";
     }
-    html += daySection(today);
+    html += daySection(dayCursor);
     return html;
   }
   function renderWeek() {
-    var html = "";
-    for (var i = 0; i < 7; i++) html += daySection(K.addDays(today, i));
+    var dates = K.weekDates(weekCursor);
+    var html = navRowHtml("week-prev", "前週",
+      dateLabel(dates[0]) + "〜" + dateLabel(dates[6]),
+      "week-next", "翌週",
+      weekCursor !== today ? "week-today" : "", "今週に戻る");
+    if (!events.length) return html + emptyStateHtml();
+    dates.forEach(function (date) { html += daySection(date); });
     return html;
   }
   function renderMonth() {
@@ -513,7 +549,6 @@
     var main = document.getElementById("main");
     if (view === "data") main.innerHTML = renderData();
     else if (view === "month") main.innerHTML = renderMonth();
-    else if (!events.length) main.innerHTML = emptyStateHtml();
     else if (view === "today") main.innerHTML = renderToday();
     else main.innerHTML = renderWeek();
   }
@@ -527,6 +562,11 @@
         '<span class="cdot" style="color:' + c[2] + '">●</span>' + c[1] + "</button>";
     }).join("");
   }
+  /* 通知の時刻欄は「あり」の時だけ出す（v0.6） */
+  function syncNotifyTimeVisibility() {
+    document.getElementById("f-notify-time-wrap").hidden =
+      document.getElementById("f-notify").value !== "on";
+  }
   function openForm(ev) {
     editingId = ev ? ev.id : null;
     document.getElementById("form-title").textContent = ev ? "予定を編集" : "予定を追加";
@@ -537,10 +577,12 @@
     document.getElementById("f-until").value = ev ? (ev.repeatUntil || "") : "";
     document.getElementById("f-kind").value = ev ? ev.kind : "auto";
     document.getElementById("f-notify").value = ev ? K.notifyFor(ev) : "auto";
+    document.getElementById("f-notify-time").value = ev ? K.notifyTimeFor(ev) : "19:00";
+    syncNotifyTimeVisibility();
     formColor = ev ? K.colorKeyFor(ev) : "auto";
     renderColorChoices();
     document.getElementById("f-note").value = ev ? (ev.note || "") : "";
-    document.getElementById("f-delete").hidden = !ev;
+    document.getElementById("f-delete-row").hidden = !ev;
     var card = document.getElementById("form-card");
     card.hidden = false;
     card.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -558,6 +600,8 @@
     var until = document.getElementById("f-until").value;
     var kind = document.getElementById("f-kind").value;
     var notify = document.getElementById("f-notify").value;
+    var notifyTime = K.notifyTimeFor(
+      { notifyTime: document.getElementById("f-notify-time").value });
     var note = document.getElementById("f-note").value.trim();
     if (!title) { toast("タイトルを入れてください"); return; }
     if (!K.parseDate(date)) { toast("日付を入れてください"); return; }
@@ -565,7 +609,7 @@
     if (until && until < date) { toast("終了日が開始日より前です"); return; }
     var data = { title: title, date: date, time: time || "", repeat: repeat,
                  repeatUntil: until || "", kind: kind, notify: notify,
-                 color: formColor, note: note };
+                 notifyTime: notifyTime, color: formColor, note: note };
     if (editingId) {
       events = events.map(function (ev) {
         return ev.id === editingId ? Object.assign({}, ev, data) : ev;
@@ -581,8 +625,8 @@
   function deleteCurrent() {
     if (!editingId) return;
     var ev = events.filter(function (e) { return e.id === editingId; })[0];
-    if (!confirm("「" + (ev ? ev.title : "") + "」を削除しますか？")) return;
-    events = events.filter(function (e) { return e.id !== editingId; });
+    if (!confirm("「" + (ev ? ev.title : "") + "」を本当に消しますか？")) return;
+    events = K.deleteEvent(events, editingId);
     save(); closeForm(); render();
     toast("削除しました");
   }
@@ -668,7 +712,14 @@
       render();
     }
     else if (action === "day") { selectedDate = btn.dataset.date; render(); }
+    else if (action === "day-prev") { dayCursor = K.shiftDate(dayCursor, "day", -1); render(); }
+    else if (action === "day-next") { dayCursor = K.shiftDate(dayCursor, "day", 1); render(); }
+    else if (action === "day-today") { dayCursor = today; render(); }
+    else if (action === "week-prev") { weekCursor = K.shiftDate(weekCursor, "week", -1); render(); }
+    else if (action === "week-next") { weekCursor = K.shiftDate(weekCursor, "week", 1); render(); }
+    else if (action === "week-today") { weekCursor = today; render(); }
   });
+  document.getElementById("f-notify").addEventListener("change", syncNotifyTimeVisibility);
   document.getElementById("import-file").addEventListener("change", function (e) {
     if (e.target.files && e.target.files[0]) importFile(e.target.files[0]);
     e.target.value = "";
