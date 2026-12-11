@@ -1,5 +1,5 @@
 /*
- * くま暦 v0.17 ロジック（純粋関数）
+ * くま暦 v0.18 ロジック（純粋関数）
  * ブラウザ（window.KumaKoyomi）と Node（module.exports）の両方で読める。
  * 日付はすべて "YYYY-MM-DD" 文字列、時刻は "HH:MM" 文字列で扱う（タイムゾーン事故を避けるため）。
  */
@@ -134,6 +134,19 @@
     var limit = max == null ? 5 : max;
     return (occurrences || []).slice(0, limit).map(function (occ) {
       return colorFor(occ.event);
+    });
+  }
+  /*
+   * 月カレンダーの丸の状態（v0.18）：色＋済みかどうか。
+   * 済んだ分の丸は薄く表示する（全部済んだ日は丸が全部薄い）。
+   */
+  function dotStatesFor(occurrences, doneList, max) {
+    var limit = max == null ? 5 : max;
+    return (occurrences || []).slice(0, limit).map(function (occ) {
+      return {
+        color: colorFor(occ.event),
+        done: isDone(doneList, occ.event.id, occ.occDate || occ.date)
+      };
     });
   }
 
@@ -294,8 +307,45 @@
   }
   function doneKey(eventId, date) { return eventId + "@" + date; }
   /*
+   * 済みチェック（v0.18）：予定の発生分（回）ごとに「済み」を付ける。
+   * 済みリストは doneKey（"予定ID@発生日"）の配列で、予定データとは別に
+   * 端末の中だけに持つ（localStorage。例外日 exdates とは別管理）。
+   * .ics書き出しには含めず、読み込みでも復元しない（くま暦の中だけの印）。
+   * 複数日にまたがる予定は発生開始日（occDate）で1回分として扱う。
+   */
+  function normalizeDoneList(list) {
+    var seen = {}, out = [];
+    (Array.isArray(list) ? list : []).forEach(function (key) {
+      if (typeof key !== "string") return;
+      var at = key.lastIndexOf("@");
+      if (at <= 0 || !parseDate(key.slice(at + 1)) || seen[key]) return;
+      seen[key] = true; out.push(key);
+    });
+    return out;
+  }
+  function isDone(doneList, eventId, date) {
+    if (!eventId || !parseDate(date)) return false;
+    return normalizeDoneList(doneList).indexOf(doneKey(eventId, date)) >= 0;
+  }
+  /* 済みを付け外しした新しいリストを返す（元のリストは変えない） */
+  function toggleDone(doneList, eventId, date) {
+    var list = normalizeDoneList(doneList);
+    if (!eventId || !parseDate(date)) return list;
+    var key = doneKey(eventId, date);
+    return list.indexOf(key) >= 0
+      ? list.filter(function (k) { return k !== key; })
+      : list.concat([key]);
+  }
+  /* 予定を消した時に、その予定の済みだけを取り除く */
+  function removeDoneForEvent(doneList, eventId) {
+    var prefix = eventId + "@";
+    return normalizeDoneList(doneList).filter(function (k) {
+      return k.indexOf(prefix) !== 0;
+    });
+  }
+  /*
    * お知らせ一覧：⏳期限／🎬最終 の予定で、今日から14日以内の
-   * 「未完了の最初の発生分」を1件ずつ返す。完了済みは出さない。
+   * 「済んでいない最初の発生分」を1件ずつ返す。済んだ分は出さない（v0.18）。
    * doneSet は doneKey の Set または配列。
    */
   function notices(events, today, doneSet) {
@@ -436,7 +486,7 @@
     var lines = [
       "BEGIN:VCALENDAR",
       "VERSION:2.0",
-      "PRODID:-//hiro//kumakoyomi v0.17//JA",
+      "PRODID:-//hiro//kumakoyomi v0.18//JA",
       "CALSCALE:GREGORIAN",
       "BEGIN:VTIMEZONE",
       "TZID:Asia/Tokyo",
@@ -839,8 +889,9 @@
 
   /* ---------- バージョンの履歴（v0.9、使い方タブに表示） ----------
      利用者向けの言葉で、新しい順。版を上げたら先頭に1件足し、VERSION も合わせる。 */
-  var VERSION = "v0.17";
+  var VERSION = "v0.18";
   var VERSION_HISTORY = [
+    { version: "v0.18", text: "予定に「済み」チェックを追加。終わった回に印を付けられ、お知らせには出なくなる。" },
     { version: "v0.17", text: "週タブで前週／翌週へ移動した時、画面の一番上に戻るようにした。" },
     { version: "v0.16", text: "予定がない時の案内を、使い方タブへの誘導に整理した。" },
     { version: "v0.15", text: "ヘッダーと使い方の注意書きを3行表示にした。" },
@@ -872,10 +923,12 @@
     diffDays: diffDays, weekday: weekday, todayStr: todayStr,
     iconFor: iconFor, KIND_COLORS: KIND_COLORS, kindKeyFor: kindKeyFor,
     EVENT_COLORS: EVENT_COLORS, colorKeyFor: colorKeyFor,
-    colorFor: colorFor, dotsFor: dotsFor,
+    colorFor: colorFor, dotsFor: dotsFor, dotStatesFor: dotStatesFor,
     expandEvent: expandEvent, occurrencesFor: occurrencesFor,
     remainingLabel: remainingLabel, noticeStage: noticeStage,
-    doneKey: doneKey, notices: notices,
+    doneKey: doneKey, normalizeDoneList: normalizeDoneList,
+    isDone: isDone, toggleDone: toggleDone,
+    removeDoneForEvent: removeDoneForEvent, notices: notices,
     buildICS: buildICS, parseICS: parseICS, foldLine: foldLine, utf8Len: utf8Len,
     notifyFor: notifyFor, alarmDaysFor: alarmDaysFor, hasNotify: hasNotify,
     notifyButtonLabel: notifyButtonLabel, toggledNotify: toggledNotify,

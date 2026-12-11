@@ -10,7 +10,7 @@
 <meta name="theme-color" content="#f0dcbc" />
 <title>くま暦</title>
 <style>
-  /* くま暦 v0.17
+  /* くま暦 v0.18
      配色は家族ルック：背景は白、カードは「くまカラー」#f0dcbc、文字 #3a352d、アクセント #8c4a12。
      種類ごとの文字色（logic.js KIND_COLORS）：毎日#8C4A12／毎週#1256A0／毎月#1B6B3A／
      不定期#6A1B9A／期限#B71C1C／最終#AD1457。全色、白地とくまカラー地の両方で4.5:1以上。
@@ -98,6 +98,21 @@
     padding:7px 10px;margin-top:6px;display:flex;gap:10px;align-items:stretch;
   }
   .occ-main{flex:1;min-width:0}
+  /* 済みチェック（v0.18）：時間の横の○を押すと「済」になる。
+     未済は白地に茶枠・茶文字（#8C4A12 on #FFFFFF = 6.77:1）、
+     済は茶地に白文字（#FFFFFF on #8C4A12 = 6.77:1）。固定色ペア */
+  .done-btn{
+    flex:0 0 auto;width:38px;height:38px;border-radius:50%;
+    border:2px solid #8C4A12;background:#FFFFFF;color:#8C4A12;
+    font-size:15px;font-weight:800;line-height:1;padding:0;
+    display:inline-grid;place-items:center;
+  }
+  .done-btn.done{background:#8C4A12;color:#FFFFFF;border-color:#8C4A12}
+  .occ-time-row{display:flex;align-items:center;gap:8px}
+  /* 済んだカードは本文を薄く＋予定名に取り消し線（ボタン列はそのまま使える） */
+  .occ.is-done .occ-main{opacity:.55}
+  .occ.is-done .occ-title{text-decoration:line-through}
+  .notice-row .done-btn{align-self:center}
   .occ-line{display:flex;gap:7px;align-items:baseline;flex-wrap:wrap}
   .occ-time{font-weight:800;font-size:14px}
   .occ-title{font-weight:800;font-size:15px;word-break:break-word}
@@ -193,6 +208,9 @@
   .cal-cell.selected{background:#8C4A12;color:#FFFFFF;border-color:#8C4A12;font-weight:800}
   .cal-cell .dots{display:flex;gap:2px;margin-top:2px;min-height:8px}
   .cal-cell .dot{width:8px;height:8px;border-radius:50%;flex:0 0 auto}
+  /* 済んだ分の丸は薄く（v0.18）。選択中セルでも薄さは保つ */
+  .cal-cell .dot.done{opacity:.3}
+  .cal-cell .first-title.done{opacity:.55;text-decoration:line-through}
   .cal-cell.selected .dot{background:#FFFFFF !important;border:1px solid #FFFFFF}
 
   /* データタブ：設定と検索（v0.7） */
@@ -287,6 +305,8 @@
     .edit-btn{background:#FFFFFF}
     .delete-btn{background:#FFFFFF;color:#B71C1C;border-color:#B71C1C}
     .bell-btn{background:#FFFFFF;color:#3A352D;border-color:#C9B98F}
+    .done-btn{background:#FFFFFF;color:#8C4A12;border-color:#8C4A12}
+    .done-btn.done{background:#8C4A12;color:#FFFFFF;border-color:#8C4A12}
     .holiday-label{color:#B71C1C}
     .setting-row{color:#3A352D}
     .btn{background:#FFFFFF;color:#3A352D;border-color:#C9B98F}
@@ -324,7 +344,7 @@
   <header class="top">
     <h1>くま暦<span class="bear-c" role="img" aria-label="くまま"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6.8" cy="5.4" r="2.7" fill="currentColor"/><circle cx="17.2" cy="5.4" r="2.7" fill="currentColor"/><path d="M12 20.8c-4.3 0-7-2.6-7-6.2C5 10.7 8.1 7.5 12 7.5s7 3.2 7 7.1c0 3.6-2.7 6.2-7 6.2Z" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linejoin="round"/><circle cx="9.4" cy="13.3" r="1.1" fill="currentColor"/><circle cx="14.6" cy="13.3" r="1.1" fill="currentColor"/><path d="M10.1 16.2c.6.5 1.2.8 1.9.8s1.3-.3 1.9-.8" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/></svg></span></h1>
     <p class="tagline">このアプリは無料です。<br />有料記事の購入者向けです。<br />URLの転載・再配布はご遠慮ください</p>
-    <span class="ver">v0.17</span>
+    <span class="ver">v0.18</span>
   </header>
 
   <nav class="tabs" id="tabs">
@@ -445,6 +465,7 @@
   "use strict";
   var K = window.KumaKoyomi;
   var EV_KEY = "kumakoyomi.events.v1";
+  var DONE_KEY = "kumakoyomi.done.v1"; /* 済みリスト（v0.18。予定とは別に端末内だけ） */
   var SETTINGS_KEY = "kumakoyomi.settings.v1";
   var DOW = ["日", "月", "火", "水", "木", "金", "土"];
   var LEGEND = [
@@ -461,6 +482,7 @@
   var formColor = "auto";
 
   var events = load(EV_KEY, []);
+  var doneList = K.normalizeDoneList(load(DONE_KEY, []));
   var view = "month";
   var today = K.todayStr();
   var monthCursor = { y: +today.slice(0, 4), m: +today.slice(5, 7) };
@@ -507,6 +529,11 @@
   function save() {
     try {
       localStorage.setItem(EV_KEY, JSON.stringify(events));
+    } catch (e) { toast("保存できませんでした"); }
+  }
+  function saveDone() {
+    try {
+      localStorage.setItem(DONE_KEY, JSON.stringify(doneList));
     } catch (e) { toast("保存できませんでした"); }
   }
   var idCounter = 0;
@@ -556,6 +583,16 @@
       K.notifyButtonLabel(ev) + "</button>" +
       "</div>";
   }
+  /* 済みトグル（v0.18）：○→「済」。発生分（回）ごとに付け外しする */
+  function doneBtnHtml(ev, occDate) {
+    var done = K.isDone(doneList, ev.id, occDate);
+    return '<button type="button" class="done-btn' + (done ? " done" : "") +
+      '" data-action="done-toggle" data-id="' + esc(ev.id) +
+      '" data-occ="' + esc(occDate) + '" aria-pressed="' + (done ? "true" : "false") +
+      '" aria-label="' + (done ? "済みを取り消す" : "済みにする") +
+      '" title="' + (done ? "済み（タップで取り消し）" : "済みにする") + '">' +
+      (done ? "済" : "○") + "</button>";
+  }
   /* 場所の行（v0.11）：📍＋タップで地図検索（新しいタブ） */
   function locationHtml(ev) {
     if (!ev.location) return "";
@@ -593,9 +630,12 @@
     } else {
       timeText = ev.time ? ev.time : "終日";
     }
-    return '<div class="occ" style="color:' + color + '">' +
+    var done = K.isDone(doneList, ev.id, occDate);
+    return '<div class="occ' + (done ? " is-done" : "") +
+      '" style="color:' + color + '">' +
       '<div class="occ-main">' +
-      '<div class="occ-time">' + timeText + "</div>" +
+      '<div class="occ-time-row">' + doneBtnHtml(ev, occDate) +
+      '<span class="occ-time">' + timeText + "</span></div>" +
       '<div class="occ-line"><span class="occ-title' + (urgent ? " urgent" : "") + '">' +
       (icon ? icon + " " : "") + esc(ev.title) + "</span>" + remain + "</div>" +
       locationHtml(ev) +
@@ -645,14 +685,15 @@
       "day-next", "翌日",
       dayCursor !== today ? "day-today" : "", "今日に戻る");
     if (!events.length) return html + emptyStateHtml();
-    var list = dayCursor === today ? K.notices(events, today, []) : [];
+    var list = dayCursor === today ? K.notices(events, today, doneList) : [];
     if (list.length) {
       html += '<section class="notice-card"><h2>お知らせ</h2>';
       list.forEach(function (n) {
         var color = K.isUrgent(n.event, n.date, today)
           ? K.URGENT_COLOR : K.colorFor(n.event);
         var icon = K.iconFor(n.event);
-        html += '<div class="notice-row"><div class="notice-main">' +
+        html += '<div class="notice-row">' + doneBtnHtml(n.event, n.date) +
+          '<div class="notice-main">' +
           '<div class="occ-line"><span class="stage">' + esc(n.stage) + "</span>" +
           '<span style="color:' + color + ';font-weight:700">' +
           (icon ? icon + " " : "") + esc(n.event.title) + "</span></div>" +
@@ -712,14 +753,16 @@
       if (p.m !== m) cls += " other";
       if (date === today) cls += " today";
       if (date === selectedDate) cls += " selected";
-      var dots = K.dotsFor(byDate[date] || [], 5).map(function (color) {
-        return '<span class="dot" style="background:' + color + '"></span>';
+      var dots = K.dotStatesFor(byDate[date] || [], doneList, 5).map(function (d) {
+        return '<span class="dot' + (d.done ? " done" : "") +
+          '" style="background:' + d.color + '"></span>';
       }).join("");
       var holiday = holidayOf(date);
       /* その日の最初の予定名を小さく1件だけ（v0.11。丸は従来どおり） */
       var first = (byDate[date] || [])[0];
+      var firstDone = first && K.isDone(doneList, first.event.id, first.occDate || date);
       var firstHtml = first
-        ? '<span class="first-title" style="color:' +
+        ? '<span class="first-title' + (firstDone ? " done" : "") + '" style="color:' +
           (K.isUrgent(first.event, first.occDate || date, today)
             ? K.URGENT_COLOR : K.colorFor(first.event)) + '">' +
           esc(first.event.title) + "</span>"
@@ -784,6 +827,12 @@
       ["開始・終了と場所",
        "予定には開始・終了の日付と時刻、場所を付けられます。複数日にまたがる予定は、" +
        "かかる日に「2日目」のように出ます。場所は📍をタップすると地図検索が開きます。"],
+      ["済みチェック",
+       "終わった予定は、カードの左にある○を押すと「済」になります。" +
+       "繰り返しの予定は、その回だけに付きます。済んだカードは薄くなって予定名に線が入り、" +
+       "お知らせには出なくなります。月カレンダーの丸も薄くなります。" +
+       "もう一度押すと取り消せます。済みはこのアプリの中だけの印で、" +
+       ".icsを書き出しても純正カレンダーには渡りません。"],
       ["期限ありとお知らせ",
        "⏳期限ありと🎬最終の予定には「あと○日」が付き、14日前から今日画面の上にお知らせが出ます。"],
       ["通知",
@@ -972,7 +1021,8 @@
     if (!ev) return;
     if (!confirm("「" + ev.title + "」を本当に消しますか？")) return;
     events = K.deleteEvent(events, id);
-    save();
+    doneList = K.removeDoneForEvent(doneList, id);
+    save(); saveDone();
     if (editingId === id) closeForm();
     render();
     toast("削除しました");
@@ -1080,6 +1130,12 @@
     }
     else if (action === "delete-cancel") closeDeleteModal();
     else if (action === "notify-toggle") toggleNotify(btn.dataset.id);
+    else if (action === "done-toggle") {
+      doneList = K.toggleDone(doneList, btn.dataset.id, btn.dataset.occ);
+      saveDone(); render();
+      toast(K.isDone(doneList, btn.dataset.id, btn.dataset.occ)
+        ? "済みにしました" : "済みを取り消しました");
+    }
     else if (action === "export") exportICS();
     else if (action === "import") document.getElementById("import-file").click();
     else if (action === "month-prev" || action === "month-next") {
