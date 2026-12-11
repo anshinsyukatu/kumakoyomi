@@ -1,5 +1,5 @@
 /*
- * くま暦 v0.2 ロジック（純粋関数）
+ * くま暦 v0.3 ロジック（純粋関数）
  * ブラウザ（window.KumaKoyomi）と Node（module.exports）の両方で読める。
  * 日付はすべて "YYYY-MM-DD" 文字列、時刻は "HH:MM" 文字列で扱う（タイムゾーン事故を避けるため）。
  */
@@ -286,17 +286,32 @@
     }
     return s;
   }
+  /*
+   * 通知設定（v0.3）：ev.notify は 'auto'（既定）/ 'on' / 'off'。
+   * フィールドなし・不正値は auto として扱う（既存データ互換）。
+   * auto：⏳期限・🎬最終は14・7・3・1日前、📅毎週は前日、それ以外はなし。
+   * on  ：⏳/🎬は4段階、それ以外は前日19時。
+   * off ：通知なし。
+   * .ics書き出しのVALARMと、一覧の🔔表示はこの判定を共用する。
+   */
+  function notifyFor(ev) {
+    return ev.notify === "on" || ev.notify === "off" ? ev.notify : "auto";
+  }
   function alarmDaysFor(ev) {
+    var notify = notifyFor(ev);
+    if (notify === "off") return [];
     if (ev.kind === "deadline" || ev.kind === "final") return [14, 7, 3, 1];
+    if (notify === "on") return [1];
     if (ev.repeat === "weekly") return [1];
     return [];
   }
+  function hasNotify(ev) { return alarmDaysFor(ev).length > 0; }
   function buildICS(events, now) {
     var stamp = (now || new Date()).toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
     var lines = [
       "BEGIN:VCALENDAR",
       "VERSION:2.0",
-      "PRODID:-//hiro//kumakoyomi v0.2//JA",
+      "PRODID:-//hiro//kumakoyomi v0.3//JA",
       "CALSCALE:GREGORIAN",
       "BEGIN:VTIMEZONE",
       "TZID:Asia/Tokyo",
@@ -369,6 +384,8 @@
    * .ics テキスト → {events, skipped}
    * SUMMARY 先頭の頻度アイコンは剥がして kind/repeat に反映する
    * （RRULE がある場合は繰り返しは RRULE を正とする）。
+   * VALARM があれば notify='on'、なければ 'off'（元の通知設定を保つため。
+   * auto で書き出したものは、通知が付いたものは on、付かなかったものは off になる）。
    * id は付けない（呼び出し側で付ける）。
    */
   function parseICS(text) {
@@ -382,7 +399,7 @@
         cur = null; return;
       }
       if (!cur) return;
-      if (line === "BEGIN:VALARM") { inAlarm = true; return; }
+      if (line === "BEGIN:VALARM") { inAlarm = true; cur._hasAlarm = true; return; }
       if (line === "END:VALARM") { inAlarm = false; return; }
       if (inAlarm) return;
       var idx = line.indexOf(":");
@@ -431,7 +448,9 @@
       if (!ev.kind) ev.kind = "auto";
       if (ev.time === undefined) ev.time = "";
       if (!ev.note) ev.note = "";
+      ev.notify = ev._hasAlarm ? "on" : "off";
       delete ev._repeatHint;
+      delete ev._hasAlarm;
     });
     return { events: events, skipped: skipped };
   }
@@ -445,7 +464,8 @@
     expandEvent: expandEvent, occurrencesFor: occurrencesFor,
     remainingLabel: remainingLabel, noticeStage: noticeStage,
     doneKey: doneKey, notices: notices, sampleEvents: sampleEvents,
-    buildICS: buildICS, parseICS: parseICS, foldLine: foldLine, utf8Len: utf8Len
+    buildICS: buildICS, parseICS: parseICS, foldLine: foldLine, utf8Len: utf8Len,
+    notifyFor: notifyFor, alarmDaysFor: alarmDaysFor, hasNotify: hasNotify
   };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   global.KumaKoyomi = api;
