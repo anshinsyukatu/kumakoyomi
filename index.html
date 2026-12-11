@@ -10,7 +10,7 @@
 <meta name="theme-color" content="#f0dcbc" />
 <title>くま暦</title>
 <style>
-  /* くま暦 v0.7
+  /* くま暦 v0.8
      配色は家族ルック：背景は白、カードは「くまカラー」#f0dcbc、文字 #3a352d、アクセント #8c4a12。
      種類ごとの文字色（logic.js KIND_COLORS）：毎日#8C4A12／毎週#1256A0／毎月#1B6B3A／
      不定期#6A1B9A／期限#B71C1C／最終#AD1457。全色、白地とくまカラー地の両方で4.5:1以上。
@@ -62,12 +62,15 @@
     border-radius:14px;padding:8px 12px;margin-top:8px;
   }
   .notice-card h2{font-size:14px;margin:0 0 4px;color:#8C4A12}
-  .notice-row{display:flex;gap:8px;align-items:baseline;padding:2px 0;font-size:14px}
+  /* お知らせ行も予定カードと同じ左右の形（v0.8）：左に内容、右にボタン列 */
+  .notice-row{display:flex;gap:10px;align-items:stretch;padding:4px 0;font-size:14px}
+  .notice-row + .notice-row{border-top:1px solid #DECFA6}
+  .notice-main{flex:1;min-width:0}
   .notice-row .stage{
     background:#8C4A12;color:#FFFFFF;border-radius:999px;
     font-size:11.5px;font-weight:700;padding:1px 8px;white-space:nowrap;
   }
-  .notice-row .when{margin-left:auto;font-size:12.5px;white-space:nowrap}
+  .notice-row .when{font-size:12.5px}
 
   .day-head{font-size:15px;font-weight:800;color:#3A352D;margin:12px 2px 4px}
   /* 祝日名（v0.7）：赤 #B71C1C は白地6.57:1・くまカラー地4.90:1 */
@@ -79,31 +82,34 @@
   }
   .empty-note{color:#6B6151;font-size:13px;padding:2px 4px}
 
-  /* 予定の行（文字色は選んだ色で統一。自動なら種類の色。色はインライン指定） */
+  /* 予定カード（v0.8）：左に時間・内容・コメントを縦に、右端に編集／削除／通知を縦に。
+     文字色は選んだ色で統一（自動なら種類の色。色はインライン指定） */
   .occ{
     background:#FFFFFF;border:1px solid #DECFA6;border-radius:12px;
-    padding:7px 10px;margin-top:6px;display:flex;gap:10px;align-items:center;
+    padding:7px 10px;margin-top:6px;display:flex;gap:10px;align-items:stretch;
   }
   .occ-main{flex:1;min-width:0}
   .occ-line{display:flex;gap:7px;align-items:baseline;flex-wrap:wrap}
-  .occ-time{font-weight:800;font-size:14px;white-space:nowrap}
+  .occ-time{font-weight:800;font-size:14px}
   .occ-title{font-weight:800;font-size:15px;word-break:break-word}
   .remain{
     background:#F0DCBC;border:1px solid;border-radius:999px;
     font-size:11.5px;font-weight:700;padding:0 8px;white-space:nowrap;
   }
   .occ-note{font-size:12.5px;margin-top:1px;white-space:pre-wrap;word-break:break-word}
-  .bell{font-size:12px;opacity:.85}
-  .edit-btn{
-    flex:0 0 auto;border:1.4px solid;background:#FFFFFF;
-    border-radius:999px;padding:3px 12px;font-size:12.5px;font-weight:700;
+  /* 右側のボタン列：カードの右端に寄せ、押し間違えないよう間隔とタップ領域を確保 */
+  .occ-actions{
+    flex:0 0 auto;display:flex;flex-direction:column;justify-content:center;gap:6px;
   }
-  /* 削除は予定カード側（編集画面の中ではない。v0.7）。編集と間隔を空けて赤系で */
-  .delete-btn{
-    flex:0 0 auto;border:1.4px solid #B71C1C;background:#FFFFFF;color:#B71C1C;
-    border-radius:999px;padding:3px 12px;font-size:12.5px;font-weight:700;margin-left:4px;
+  .occ-actions button{
+    border-radius:999px;padding:5px 12px;min-height:32px;min-width:64px;
+    font-size:12.5px;font-weight:700;background:#FFFFFF;
   }
-  .notice-row .delete-btn{padding:1px 10px;font-size:12px}
+  .edit-btn{border:1.4px solid}
+  /* 削除は赤系（#B71C1C on #FFFFFF = 6.57:1） */
+  .delete-btn{border:1.4px solid #B71C1C;color:#B71C1C}
+  /* 通知オンオフ：🔔／🔔❌。地は白、文字色は通常色で固定 */
+  .bell-btn{border:1.4px solid #C9B98F;color:#3A352D;font-size:14px;line-height:1.2}
 
   /* ボタン */
   .btn{
@@ -231,8 +237,10 @@
     .day-head .today-mark{background:#8C4A12;color:#FFFFFF}
     .occ{background:#FFFFFF;border-color:#DECFA6}
     .remain{background:#F0DCBC}
+    .occ-actions button{background:#FFFFFF}
     .edit-btn{background:#FFFFFF}
     .delete-btn{background:#FFFFFF;color:#B71C1C;border-color:#B71C1C}
+    .bell-btn{background:#FFFFFF;color:#3A352D;border-color:#C9B98F}
     .holiday-label{color:#B71C1C}
     .setting-row{color:#3A352D}
     .btn{background:#FFFFFF;color:#3A352D;border-color:#C9B98F}
@@ -266,7 +274,7 @@
   <header class="top">
     <h1>くま暦<span class="bear-c" role="img" aria-label="くまま"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6.8" cy="5.4" r="2.7" fill="currentColor"/><circle cx="17.2" cy="5.4" r="2.7" fill="currentColor"/><path d="M12 20.8c-4.3 0-7-2.6-7-6.2C5 10.7 8.1 7.5 12 7.5s7 3.2 7 7.1c0 3.6-2.7 6.2-7 6.2Z" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linejoin="round"/><circle cx="9.4" cy="13.3" r="1.1" fill="currentColor"/><circle cx="14.6" cy="13.3" r="1.1" fill="currentColor"/><path d="M10.1 16.2c.6.5 1.2.8 1.9.8s1.3-.3 1.9-.8" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/></svg></span></h1>
     <p class="tagline">Museの予定だけのカレンダー<br />データは端末の中だけ・無登録・無料</p>
-    <span class="ver">v0.7</span>
+    <span class="ver">v0.8</span>
   </header>
 
   <nav class="tabs" id="tabs">
@@ -313,11 +321,11 @@
         <label for="f-kind">種類</label>
         <select id="f-kind">
           <option value="auto">自動（繰り返しでアイコンと色が決まる）</option>
-          <option value="deadline">⏳ 期限</option>
+          <option value="deadline">⏳ 期限あり</option>
           <option value="irregular">🔀 不定期</option>
           <option value="final">🎬 最終</option>
         </select>
-        <div class="form-hint">⏳期限と🎬最終は「あと○日」が付き、14日前から今日画面のお知らせに出ます。</div>
+        <div class="form-hint">⏳期限ありと🎬最終は「あと○日」が付き、14日前から今日画面のお知らせに出ます。</div>
       </div>
       <div class="full">
         <label for="f-notify">通知（.ics書き出し時に反映）</label>
@@ -326,12 +334,12 @@
           <option value="on">あり</option>
           <option value="auto">自動</option>
         </select>
-        <div class="form-hint">自動は、⏳期限・🎬最終が14日前から、📅毎週が前日19時に知らせます。通知が付く予定には🔔が付きます。</div>
+        <div class="form-hint">自動は、⏳期限あり・🎬最終が14日前から、📅毎週が前日19時に知らせます。カードの🔔ボタンでもオンオフを切り替えられます。</div>
       </div>
       <div class="full" id="f-notify-time-wrap" hidden>
         <label for="f-notify-time">通知の時刻</label>
         <input type="time" id="f-notify-time" value="19:00" />
-        <div class="form-hint">前日のこの時刻に知らせます。⏳期限・🎬最終は14日前・7日前・3日前・前日のこの時刻です。</div>
+        <div class="form-hint">前日のこの時刻に知らせます。⏳期限あり・🎬最終は14日前・7日前・3日前・前日のこの時刻です。</div>
       </div>
       <div class="full">
         <label>色</label>
@@ -367,7 +375,7 @@
   var DOW = ["日", "月", "火", "水", "木", "金", "土"];
   var LEGEND = [
     ["daily", "🔁 毎日"], ["weekly", "📅 毎週"], ["monthly", "🗓 毎月"],
-    ["irregular", "🔀 不定期"], ["deadline", "⏳ 期限"], ["final", "🎬 最終"]
+    ["irregular", "🔀 不定期"], ["deadline", "⏳ 期限あり"], ["final", "🎬 最終"]
   ];
   /* 色の選択肢（v0.5）：自動＋種類色と同じ7色 */
   var COLOR_CHOICES = [
@@ -450,7 +458,22 @@
     if (el) el.textContent = statusMsg;
   }
 
-  /* ---------- 予定の行（文字色は種類の色で統一。編集＋削除ボタン。v0.7） ---------- */
+  /* ---------- 予定カード（v0.8）：左に時間・内容・コメント、右に編集／削除／通知 ----------
+     文字色は選んだ色で統一（自動なら種類の色）。通知ボタンは実効状態で
+     🔔（あり）／🔔❌（なし）を出し、タップでオンオフを切り替える。 */
+  function actionsHtml(ev, color) {
+    var on = K.hasNotify(ev);
+    return '<div class="occ-actions">' +
+      '<button type="button" class="edit-btn" style="color:' + color +
+      ";border-color:" + color + '" data-action="edit" data-id="' + esc(ev.id) + '">編集</button>' +
+      '<button type="button" class="delete-btn" data-action="delete-card" data-id="' +
+      esc(ev.id) + '">削除</button>' +
+      '<button type="button" class="bell-btn" data-action="notify-toggle" data-id="' +
+      esc(ev.id) + '" aria-label="' + (on ? "通知をオフにする" : "通知をオンにする") +
+      '" title="' + (on ? "通知あり（タップでオフ）" : "通知なし（タップでオン）") + '">' +
+      K.notifyButtonLabel(ev) + "</button>" +
+      "</div>";
+  }
   function occHtml(occ) {
     var ev = occ.event, date = occ.date;
     var color = K.colorFor(ev);
@@ -464,17 +487,13 @@
       }
     }
     return '<div class="occ" style="color:' + color + '">' +
-      '<div class="occ-main"><div class="occ-line">' +
-      '<span class="occ-time">' + (ev.time ? ev.time : "終日") + "</span>" +
-      '<span class="occ-title">' + (icon ? icon + " " : "") + esc(ev.title) + "</span>" +
-      (K.hasNotify(ev) ? '<span class="bell" style="color:' + color + '" title="通知あり">🔔</span>' : "") +
-      remain + "</div>" +
+      '<div class="occ-main">' +
+      '<div class="occ-time">' + (ev.time ? ev.time : "終日") + "</div>" +
+      '<div class="occ-line"><span class="occ-title">' +
+      (icon ? icon + " " : "") + esc(ev.title) + "</span>" + remain + "</div>" +
       (ev.note ? '<div class="occ-note">' + esc(ev.note) + "</div>" : "") +
       "</div>" +
-      '<button type="button" class="edit-btn" style="color:' + color +
-      ";border-color:" + color + '" data-action="edit" data-id="' + esc(ev.id) + '">編集</button>' +
-      '<button type="button" class="delete-btn" data-action="delete-card" data-id="' +
-      esc(ev.id) + '">削除</button>' +
+      actionsHtml(ev, color) +
       "</div>";
   }
   function daySection(date) {
@@ -524,13 +543,17 @@
       list.forEach(function (n) {
         var color = K.colorFor(n.event);
         var icon = K.iconFor(n.event);
-        html += '<div class="notice-row"><span class="stage">' + esc(n.stage) + "</span>" +
+        html += '<div class="notice-row"><div class="notice-main">' +
+          '<div class="occ-line"><span class="stage">' + esc(n.stage) + "</span>" +
           '<span style="color:' + color + ';font-weight:700">' +
-          (icon ? icon + " " : "") + esc(n.event.title) + "</span>" +
-          '<span class="when" style="color:' + color + '">' + dateLabel(n.date) + "・" +
-          esc(K.remainingLabel(n.date, today) || "") + "</span>" +
-          '<button type="button" class="delete-btn" data-action="delete-card" data-id="' +
-          esc(n.event.id) + '">削除</button></div>';
+          (icon ? icon + " " : "") + esc(n.event.title) + "</span></div>" +
+          '<div class="when" style="color:' + color + '">' + dateLabel(n.date) + "・" +
+          esc(K.remainingLabel(n.date, today) || "") + "</div>" +
+          (n.event.note ? '<div class="occ-note" style="color:' + color + '">' +
+            esc(n.event.note) + "</div>" : "") +
+          "</div>" +
+          actionsHtml(n.event, color) +
+          "</div>";
       });
       html += "</section>";
     }
@@ -597,18 +620,15 @@
       var icon = K.iconFor(ev);
       return '<div class="occ" style="color:' + color + '" data-action="edit" data-id="' +
         esc(ev.id) + '">' +
-        '<div class="occ-main"><div class="occ-line">' +
-        '<span class="occ-time">' + dateLabel(ev.date) +
-        (ev.time ? " " + ev.time : "") + "</span>" +
-        '<span class="occ-title">' + (icon ? icon + " " : "") + esc(ev.title) + "</span>" +
-        (K.hasNotify(ev) ? '<span class="bell" style="color:' + color + '" title="通知あり">🔔</span>' : "") +
+        '<div class="occ-main">' +
+        '<div class="occ-time">' + dateLabel(ev.date) +
+        (ev.time ? " " + ev.time : "") + "</div>" +
+        '<div class="occ-line"><span class="occ-title">' +
+        (icon ? icon + " " : "") + esc(ev.title) + "</span>" +
         '<span class="occ-kind">' + esc(K.kindLabel(ev)) + "</span></div>" +
         (ev.note ? '<div class="occ-note">' + esc(ev.note) + "</div>" : "") +
         "</div>" +
-        '<button type="button" class="edit-btn" style="color:' + color +
-        ";border-color:" + color + '" data-action="edit" data-id="' + esc(ev.id) + '">編集</button>' +
-        '<button type="button" class="delete-btn" data-action="delete-card" data-id="' +
-        esc(ev.id) + '">削除</button>' +
+        actionsHtml(ev, color) +
         "</div>";
     }).join("");
   }
@@ -622,7 +642,7 @@
       '<ol class="howto">' +
       "<li>自分のクマに作らせた予定ファイル（.ics）を「読み込む」</li>" +
       "<li>月・今日・週で見る</li>" +
-      "<li>期限が近づくと、今日画面の上にお知らせが出る</li>" +
+      "<li>期限ありの予定が近づくと、今日画面の上にお知らせが出る</li>" +
       "</ol>" +
       '<p class="sub">予定はこの端末の中だけに保存されます。送信も登録もありません。' +
       '書き出した.icsは、iPhoneなどのカレンダーに入れられます。通知あり／なしも反映されます。</p>' +
@@ -734,6 +754,22 @@
     toast("削除しました");
   }
 
+  /* カードの🔔ボタンで通知オンオフを切り替える（v0.8）。
+     実効状態が通知ありなら 'off'、なしなら 'on' にして保存し、表示を更新する */
+  function toggleNotify(id) {
+    var ev = events.filter(function (e) { return e.id === id; })[0];
+    if (!ev) return;
+    ev.notify = K.toggledNotify(ev);
+    save();
+    /* 編集中の予定なら、フォームの3択も合わせておく */
+    if (editingId === id) {
+      document.getElementById("f-notify").value = ev.notify;
+      syncNotifyTimeVisibility();
+    }
+    render();
+    toast(ev.notify === "on" ? "通知をオンにしました" : "通知をオフにしました");
+  }
+
   /* ---------- データ入出力 ---------- */
   function exportICS() {
     if (!events.length) { toast("書き出す予定がありません"); return; }
@@ -804,6 +840,7 @@
     else if (action === "cancel") closeForm();
     else if (action === "delete") deleteById(editingId);
     else if (action === "delete-card") deleteById(btn.dataset.id);
+    else if (action === "notify-toggle") toggleNotify(btn.dataset.id);
     else if (action === "export") exportICS();
     else if (action === "import") document.getElementById("import-file").click();
     else if (action === "sample") addSamples();

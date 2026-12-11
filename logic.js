@@ -1,5 +1,5 @@
 /*
- * くま暦 v0.7 ロジック（純粋関数）
+ * くま暦 v0.8 ロジック（純粋関数）
  * ブラウザ（window.KumaKoyomi）と Node（module.exports）の両方で読める。
  * 日付はすべて "YYYY-MM-DD" 文字列、時刻は "HH:MM" 文字列で扱う（タイムゾーン事故を避けるため）。
  */
@@ -357,12 +357,21 @@
     return [];
   }
   function hasNotify(ev) { return alarmDaysFor(ev).length > 0; }
+  /*
+   * カードの通知オンオフボタン（v0.8）：表示は現在の実効状態
+   * （notify='on'、または 'auto' で自動判定が通知ありなら 🔔。
+   *  'off'、または 'auto' で通知なしなら 🔔❌）。
+   * タップで切り替えた後の notify 値：通知あり状態→'off'、通知なし状態→'on'。
+   * フォームの「なし／あり／自動」3択は別に残る（こちらは手早いオンオフ用）。
+   */
+  function notifyButtonLabel(ev) { return hasNotify(ev) ? "🔔" : "🔔❌"; }
+  function toggledNotify(ev) { return hasNotify(ev) ? "off" : "on"; }
   function buildICS(events, now) {
     var stamp = (now || new Date()).toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
     var lines = [
       "BEGIN:VCALENDAR",
       "VERSION:2.0",
-      "PRODID:-//hiro//kumakoyomi v0.7//JA",
+      "PRODID:-//hiro//kumakoyomi v0.8//JA",
       "CALSCALE:GREGORIAN",
       "BEGIN:VTIMEZONE",
       "TZID:Asia/Tokyo",
@@ -648,7 +657,7 @@
   /* ---------- 検索（v0.7） ---------- */
   /* 種類の表示名（検索結果用）。期限・不定期・最終は種類、他は繰り返し */
   function kindLabel(ev) {
-    if (ev.kind === "deadline") return "⏳ 期限";
+    if (ev.kind === "deadline") return "⏳ 期限あり";
     if (ev.kind === "irregular") return "🔀 不定期";
     if (ev.kind === "final") return "🎬 最終";
     return { daily: "🔁 毎日", weekly: "📅 毎週", monthly: "🗓 毎月",
@@ -686,6 +695,7 @@
     doneKey: doneKey, notices: notices, sampleEvents: sampleEvents,
     buildICS: buildICS, parseICS: parseICS, foldLine: foldLine, utf8Len: utf8Len,
     notifyFor: notifyFor, alarmDaysFor: alarmDaysFor, hasNotify: hasNotify,
+    notifyButtonLabel: notifyButtonLabel, toggledNotify: toggledNotify,
     notifyTimeFor: notifyTimeFor, alarmTimeFor: alarmTimeFor,
     triggerBefore: triggerBefore, deleteEvent: deleteEvent,
     holidaysOfYear: holidaysOfYear, holidayName: holidayName,
