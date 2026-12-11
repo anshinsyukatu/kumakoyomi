@@ -10,7 +10,7 @@
 <meta name="theme-color" content="#f0dcbc" />
 <title>くま暦</title>
 <style>
-  /* くま暦 v0.10
+  /* くま暦 v0.11
      配色は家族ルック：背景は白、カードは「くまカラー」#f0dcbc、文字 #3a352d、アクセント #8c4a12。
      種類ごとの文字色（logic.js KIND_COLORS）：毎日#8C4A12／毎週#1256A0／毎月#1B6B3A／
      不定期#6A1B9A／期限#B71C1C／最終#AD1457。全色、白地とくまカラー地の両方で4.5:1以上。
@@ -27,7 +27,7 @@
   input,select,textarea{font:inherit}
   .wrap{max-width:720px;margin:0 auto;padding:6px 10px 76px}
 
-  /* ヘッダー（1行：名前＋説明2行＋バージョン） */
+  /* ヘッダー（1行：名前＋注意書き2行＋バージョン。v0.11で説明文から注意書きに差し替え） */
   header.top{display:flex;align-items:center;gap:8px;padding:2px}
   header.top h1{font-size:22px;margin:0;letter-spacing:.02em;display:flex;align-items:center;color:#3A352D;white-space:nowrap}
   .bear-c{position:relative;flex:0 0 auto;width:28px;height:28px;margin-left:4px;border:2.4px solid #8C4A12;border-radius:50%;background:#FFFDF8;color:#8C4A12;display:inline-grid;place-items:center}
@@ -218,6 +218,35 @@
     box-shadow:0 4px 14px rgba(120,95,55,.35);
   }
 
+  /* 文字サイズ大きめ（v0.11）：全体を約1.15倍 */
+  body.large .wrap{zoom:1.15}
+  /* 場所（v0.11）：📍＋地図検索リンク。色はカードの文字色を継ぐ */
+  .occ-location{font-size:12.5px;margin-top:1px;word-break:break-word}
+  .occ-location a{color:inherit;text-decoration:underline}
+  .day-count{font-size:12px;font-weight:700;white-space:nowrap}
+  .remain.urgent{border-width:2px;font-weight:800}
+  .occ-title.urgent{font-weight:900}
+  /* 月セルの最初の予定名（v0.11） */
+  .cal-cell .first-title{
+    font-size:9.5px;font-weight:700;line-height:1.15;margin-top:1px;
+    max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  }
+  .cal-cell.selected .first-title{color:#FFFFFF}
+  /* 設定の選択欄（週の始まり・文字サイズ。v0.11） */
+  .setting-select{display:flex;align-items:center;gap:8px;margin-top:12px;font-size:14.5px;font-weight:700;color:#3A352D}
+  .setting-select select{flex:1;width:auto}
+  /* 削除の選び方モーダル（この回だけ／全部。v0.11） */
+  .modal-back{
+    position:fixed;inset:0;background:rgba(58,53,45,.45);z-index:70;
+    display:grid;place-items:center;padding:20px;
+  }
+  .modal-box{
+    background:#FFFFFF;color:#3A352D;border:1.6px solid #C9B98F;border-radius:16px;
+    padding:16px;max-width:340px;width:100%;
+  }
+  .modal-box h2{font-size:15px;margin:0 0 4px;color:#3A352D}
+  .modal-box p{font-size:13.5px;margin:0 0 6px;color:#3A352D}
+  .modal-box .btn{width:100%;margin-top:8px}
   .toast{
     position:fixed;left:50%;bottom:84px;transform:translateX(-50%) translateY(20px);
     background:#3A352D;color:#FFFFFF;padding:9px 18px;border-radius:999px;font-size:14px;
@@ -277,6 +306,10 @@
     .cal-cell.selected .dot{border-color:#FFFFFF}
     .cal-cell .dnum.holiday,.cal-cell .holiday-name{color:#B71C1C}
     .cal-cell.selected .dnum.holiday,.cal-cell.selected .holiday-name{color:#FFFFFF}
+    .setting-select{color:#3A352D}
+    .modal-box{background:#FFFFFF;color:#3A352D;border-color:#C9B98F}
+    .modal-box h2,.modal-box p{color:#3A352D}
+    .cal-cell.selected .first-title{color:#FFFFFF}
     .update-btn{background:#8C4A12;color:#FFFFFF}
     .toast{background:#3A352D;color:#FFFFFF}
   }
@@ -286,8 +319,8 @@
 <div class="wrap">
   <header class="top">
     <h1>くま暦<span class="bear-c" role="img" aria-label="くまま"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6.8" cy="5.4" r="2.7" fill="currentColor"/><circle cx="17.2" cy="5.4" r="2.7" fill="currentColor"/><path d="M12 20.8c-4.3 0-7-2.6-7-6.2C5 10.7 8.1 7.5 12 7.5s7 3.2 7 7.1c0 3.6-2.7 6.2-7 6.2Z" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linejoin="round"/><circle cx="9.4" cy="13.3" r="1.1" fill="currentColor"/><circle cx="14.6" cy="13.3" r="1.1" fill="currentColor"/><path d="M10.1 16.2c.6.5 1.2.8 1.9.8s1.3-.3 1.9-.8" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/></svg></span></h1>
-    <p class="tagline">Museの予定だけのカレンダー<br />データは端末の中だけ・無登録・無料</p>
-    <span class="ver">v0.10</span>
+    <p class="tagline">このアプリは無料です。有料記事の購入者向けです。<br />URLの転載・再配布はご遠慮ください。</p>
+    <span class="ver">v0.11</span>
   </header>
 
   <nav class="tabs" id="tabs">
@@ -310,12 +343,25 @@
         <input type="text" id="f-title" placeholder="例：週刊記事の下書き" />
       </div>
       <div>
-        <label for="f-date">日付</label>
+        <label for="f-date">開始日</label>
         <input type="date" id="f-date" />
       </div>
       <div>
-        <label for="f-time">時刻（空なら終日）</label>
+        <label for="f-time">開始時刻（空なら終日）</label>
         <input type="time" id="f-time" />
+      </div>
+      <div>
+        <label for="f-end-date">終了日（任意）</label>
+        <input type="date" id="f-end-date" />
+      </div>
+      <div>
+        <label for="f-end-time">終了時刻（任意）</label>
+        <input type="time" id="f-end-time" />
+      </div>
+      <div class="full">
+        <label for="f-location">場所（任意）</label>
+        <input type="text" id="f-location" placeholder="例：○○神社" />
+        <div class="form-hint">カードに📍で出て、タップで地図検索が開きます。</div>
       </div>
       <div>
         <label for="f-repeat">繰り返し</label>
@@ -374,6 +420,16 @@
     </div>
   </section>
 
+  <div class="modal-back" id="delete-modal" hidden>
+    <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="delete-modal-title">
+      <h2 id="delete-modal-title">削除のしかたを選んでください</h2>
+      <p id="delete-modal-text"></p>
+      <button type="button" class="btn danger" data-action="delete-one">この回だけ削除</button>
+      <button type="button" class="btn danger" data-action="delete-all">全部削除</button>
+      <button type="button" class="btn" data-action="delete-cancel">キャンセル</button>
+    </div>
+  </div>
+
   <footer class="foot">© 2026 hiro</footer>
 </div>
 <input type="file" id="import-file" accept=".ics,text/calendar" hidden />
@@ -410,17 +466,23 @@
   var editingId = null;
   var statusMsg = "";
   var searchQuery = "";
-  /* 設定（v0.7）：祝日の表示／非表示。既定オン */
+  /* 設定：祝日の表示／非表示（v0.7、既定オン）、週の始まりと文字サイズ（v0.11） */
   var settings = loadSettings();
   function loadSettings() {
+    var out = { showHolidays: true, weekMode: "today7", fontSize: "normal" };
     try {
       var raw = localStorage.getItem(SETTINGS_KEY);
       var val = raw ? JSON.parse(raw) : null;
       if (val && typeof val === "object") {
-        return { showHolidays: val.showHolidays !== false };
+        out.showHolidays = val.showHolidays !== false;
+        out.weekMode = K.normalizeWeekMode(val.weekMode);
+        out.fontSize = val.fontSize === "large" ? "large" : "normal";
       }
     } catch (e) {}
-    return { showHolidays: true };
+    return out;
+  }
+  function applyFontSize() {
+    document.body.classList.toggle("large", settings.fontSize === "large");
   }
   function saveSettings() {
     try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); }
@@ -475,39 +537,67 @@
   /* ---------- 予定カード（v0.8）：左に時間・内容・コメント、右に編集／削除／通知 ----------
      文字色は選んだ色で統一（自動なら種類の色）。通知ボタンは実効状態で
      🔔（あり）／🔔❌（なし）を出し、タップでオンオフを切り替える。 */
-  function actionsHtml(ev, color) {
+  function actionsHtml(ev, color, occDate) {
     var on = K.hasNotify(ev);
     return '<div class="occ-actions">' +
       '<button type="button" class="edit-btn" style="color:' + color +
       ";border-color:" + color + '" data-action="edit" data-id="' + esc(ev.id) + '">編集</button>' +
+      '<button type="button" class="edit-btn" style="color:' + color +
+      ";border-color:" + color + '" data-action="duplicate" data-id="' + esc(ev.id) + '">複製</button>' +
       '<button type="button" class="delete-btn" data-action="delete-card" data-id="' +
-      esc(ev.id) + '">削除</button>' +
+      esc(ev.id) + '" data-occ="' + esc(occDate || "") + '">削除</button>' +
       '<button type="button" class="bell-btn" data-action="notify-toggle" data-id="' +
       esc(ev.id) + '" aria-label="' + (on ? "通知をオフにする" : "通知をオンにする") +
       '" title="' + (on ? "通知あり（タップでオフ）" : "通知なし（タップでオン）") + '">' +
       K.notifyButtonLabel(ev) + "</button>" +
       "</div>";
   }
+  /* 場所の行（v0.11）：📍＋タップで地図検索（新しいタブ） */
+  function locationHtml(ev) {
+    if (!ev.location) return "";
+    var url = "https://www.google.com/maps/search/?api=1&query=" +
+      encodeURIComponent(ev.location);
+    return '<div class="occ-location">📍 <a href="' + esc(url) +
+      '" target="_blank" rel="noopener">' + esc(ev.location) + "</a></div>";
+  }
   function occHtml(occ) {
     var ev = occ.event, date = occ.date;
-    var color = K.colorFor(ev);
+    var occDate = occ.occDate || date;
+    /* 期限が近い（残り3日以内）時は強い赤＋太字（v0.11） */
+    var urgent = K.isUrgent(ev, occDate, today);
+    var color = urgent ? K.URGENT_COLOR : K.colorFor(ev);
     var icon = K.iconFor(ev);
     var remain = "";
     if (ev.kind === "deadline" || ev.kind === "final") {
-      var label = K.remainingLabel(date, today);
+      var label = K.remainingLabel(occDate, today);
       if (label) {
-        remain = '<span class="remain" style="color:' + color +
-          ";border-color:" + color + '">' + esc(label) + "</span>";
+        remain = '<span class="remain' + (urgent ? " urgent" : "") +
+          '" style="color:' + color + ";border-color:" + color + '">' +
+          esc(label) + "</span>";
       }
+    }
+    /* 時間の表示：終了時刻があれば範囲、複数日は「○日目」も（v0.11） */
+    var timeText;
+    if (occ.dayCount > 1) {
+      if (!ev.time) timeText = "終日";
+      else if (occ.dayIndex === 1) timeText = ev.time + "〜";
+      else if (occ.dayIndex === occ.dayCount && ev.endTime) timeText = "〜" + ev.endTime;
+      else timeText = "終日";
+      timeText += ' <span class="day-count">' + occ.dayIndex + "日目</span>";
+    } else if (ev.time && ev.endTime) {
+      timeText = ev.time + "〜" + ev.endTime;
+    } else {
+      timeText = ev.time ? ev.time : "終日";
     }
     return '<div class="occ" style="color:' + color + '">' +
       '<div class="occ-main">' +
-      '<div class="occ-time">' + (ev.time ? ev.time : "終日") + "</div>" +
-      '<div class="occ-line"><span class="occ-title">' +
+      '<div class="occ-time">' + timeText + "</div>" +
+      '<div class="occ-line"><span class="occ-title' + (urgent ? " urgent" : "") + '">' +
       (icon ? icon + " " : "") + esc(ev.title) + "</span>" + remain + "</div>" +
+      locationHtml(ev) +
       (ev.note ? '<div class="occ-note">' + esc(ev.note) + "</div>" : "") +
       "</div>" +
-      actionsHtml(ev, color) +
+      actionsHtml(ev, color, occDate) +
       "</div>";
   }
   function daySection(date) {
@@ -555,7 +645,8 @@
     if (list.length) {
       html += '<section class="notice-card"><h2>お知らせ</h2>';
       list.forEach(function (n) {
-        var color = K.colorFor(n.event);
+        var color = K.isUrgent(n.event, n.date, today)
+          ? K.URGENT_COLOR : K.colorFor(n.event);
         var icon = K.iconFor(n.event);
         html += '<div class="notice-row"><div class="notice-main">' +
           '<div class="occ-line"><span class="stage">' + esc(n.stage) + "</span>" +
@@ -563,10 +654,11 @@
           (icon ? icon + " " : "") + esc(n.event.title) + "</span></div>" +
           '<div class="when" style="color:' + color + '">' + dateLabel(n.date) + "・" +
           esc(K.remainingLabel(n.date, today) || "") + "</div>" +
+          locationHtml(n.event) +
           (n.event.note ? '<div class="occ-note" style="color:' + color + '">' +
             esc(n.event.note) + "</div>" : "") +
           "</div>" +
-          actionsHtml(n.event, color) +
+          actionsHtml(n.event, color, n.date) +
           "</div>";
       });
       html += "</section>";
@@ -575,13 +667,15 @@
     return html;
   }
   function renderWeek() {
-    var dates = K.weekDates(weekCursor);
+    var weekStart = K.weekStartFor(weekCursor, settings.weekMode);
+    var dates = K.weekDates(weekStart);
     /* 週は縦長になるため、前週／翌週（今週以外では「今週に戻る」も）を
        上部と一番下の両方に置く（v0.10）。今日・月には付けない */
     var nav = navRowHtml("week-prev", "前週",
       dateLabel(dates[0]) + "〜" + dateLabel(dates[6]),
       "week-next", "翌週",
-      weekCursor !== today ? "week-today" : "", "今週に戻る");
+      weekStart !== K.weekStartFor(today, settings.weekMode) ? "week-today" : "",
+      "今週に戻る");
     if (!events.length) return nav + emptyStateHtml();
     var html = nav;
     dates.forEach(function (date) { html += daySection(date); });
@@ -618,9 +712,18 @@
         return '<span class="dot" style="background:' + color + '"></span>';
       }).join("");
       var holiday = holidayOf(date);
+      /* その日の最初の予定名を小さく1件だけ（v0.11。丸は従来どおり） */
+      var first = (byDate[date] || [])[0];
+      var firstHtml = first
+        ? '<span class="first-title" style="color:' +
+          (K.isUrgent(first.event, first.occDate || date, today)
+            ? K.URGENT_COLOR : K.colorFor(first.event)) + '">' +
+          esc(first.event.title) + "</span>"
+        : "";
       html += '<button type="button" class="' + cls + '" data-action="day" data-date="' + date + '">' +
         '<span class="dnum' + (holiday ? " holiday" : "") + '">' + p.d + "</span>" +
         (holiday ? '<span class="holiday-name">' + esc(holiday) + "</span>" : "") +
+        firstHtml +
         '<span class="dots">' + dots + "</span></button>";
     }
     html += "</div>";
@@ -643,6 +746,7 @@
         '<div class="occ-line"><span class="occ-title">' +
         (icon ? icon + " " : "") + esc(ev.title) + "</span>" +
         '<span class="occ-kind">' + esc(K.kindLabel(ev)) + "</span></div>" +
+        locationHtml(ev) +
         (ev.note ? '<div class="occ-note">' + esc(ev.note) + "</div>" : "") +
         "</div>" +
         actionsHtml(ev, color) +
@@ -664,7 +768,11 @@
        "書き出した.icsは、iPhoneなどのカレンダーに入れられます。"],
       ["見る・探す",
        "月・今日・週のタブで見ます。今日と週は前後の移動もできます。" +
-       "予定を探す時は「データ」タブの検索で、予定名やメモから見つけられます。"],
+       "月カレンダーには、その日の最初の予定名が小さく出ます。" +
+       "予定を探す時は「データ」タブの検索で、予定名やメモ、場所から見つけられます。"],
+      ["開始・終了と場所",
+       "予定には開始・終了の日付と時刻、場所を付けられます。複数日にまたがる予定は、" +
+       "かかる日に「2日目」のように出ます。場所は📍をタップすると地図検索が開きます。"],
       ["期限ありとお知らせ",
        "⏳期限ありと🎬最終の予定には「あと○日」が付き、14日前から今日画面の上にお知らせが出ます。"],
       ["通知",
@@ -676,9 +784,13 @@
        "文字の色は種類で決まります。予定ごとに、編集画面で好きな色に変えることもできます。"],
       ["祝日",
        "祝日は月カレンダーなどに表示されます。いらない時は「データ」タブで表示をオフにできます。"],
-      ["編集・削除",
-       "予定カードの右側に「編集」「削除」「🔔」が並んでいます。" +
-       "削除は「本当に消しますか？」の確認が出てから消えます。"]
+      ["編集・複製・削除",
+       "予定カードの右側に「編集」「複製」「削除」「🔔」が並んでいます。" +
+       "複製は、同じ内容の新しい予定を作る時に使います。" +
+       "繰り返しの予定を消す時は、「この回だけ削除」と「全部削除」を選べます。"],
+      ["設定",
+       "「データ」タブで、祝日の表示、週の表示（今日から7日間／月曜始まり／日曜始まり）、" +
+       "文字サイズ（標準／大きめ）を選べます。"]
     ];
     var html = '<section class="card"><h2>使い方</h2>' + secs.map(function (sec) {
       return '<div class="howto-sec"><h3>' + esc(sec[0]) + "</h3><p>" + esc(sec[1]) + "</p></div>";
@@ -687,6 +799,9 @@
       K.VERSION_HISTORY.map(function (h) {
         return '<li><span class="hv">' + esc(h.version) + "</span><span>" + esc(h.text) + "</span></li>";
       }).join("") + "</ul></section>";
+    html += '<section class="card"><h2>お願い</h2>' +
+      '<p class="sub">このアプリ自体は無料で使えますが、公開先のURLは有料記事の中でお知らせしているものです。' +
+      '記事を買っていない人へのURLの転載や、アプリの再配布はご遠慮ください。</p></section>';
     return html;
   }
   function renderData() {
@@ -708,11 +823,26 @@
       '<label class="setting-row">' +
       '<input type="checkbox" id="holiday-toggle"' +
       (settings.showHolidays ? " checked" : "") + " />祝日を表示する</label>" +
+      '<div class="setting-select"><label for="week-mode">週の表示</label>' +
+      '<select id="week-mode">' +
+      '<option value="today7"' + (settings.weekMode === "today7" ? " selected" : "") +
+      ">今日から7日間</option>" +
+      '<option value="monday"' + (settings.weekMode === "monday" ? " selected" : "") +
+      ">月曜始まり</option>" +
+      '<option value="sunday"' + (settings.weekMode === "sunday" ? " selected" : "") +
+      ">日曜始まり</option></select></div>" +
+      '<div class="setting-select"><label for="font-size">文字サイズ</label>' +
+      '<select id="font-size">' +
+      '<option value="normal"' + (settings.fontSize === "normal" ? " selected" : "") +
+      ">標準</option>" +
+      '<option value="large"' + (settings.fontSize === "large" ? " selected" : "") +
+      ">大きめ</option></select></div>" +
       '<div class="status-line" id="status">' + esc(statusMsg) + "</div>" +
       "</section>";
   }
   function render() {
     today = K.todayStr();
+    applyFontSize();
     var tabs = document.querySelectorAll("#tabs button");
     tabs.forEach(function (b) { b.classList.toggle("active", b.dataset.view === view); });
     document.getElementById("add-btn").hidden = view === "data" || view === "howto";
@@ -738,12 +868,18 @@
     document.getElementById("f-notify-time-wrap").hidden =
       document.getElementById("f-notify").value !== "on";
   }
-  function openForm(ev) {
-    editingId = ev ? ev.id : null;
-    document.getElementById("form-title").textContent = ev ? "予定を編集" : "予定を追加";
+  var formExdates = [];
+  function openForm(ev, duplicate) {
+    editingId = ev && !duplicate ? ev.id : null;
+    formExdates = ev ? K.exdatesOf(ev) : [];
+    document.getElementById("form-title").textContent =
+      duplicate ? "予定を複製" : ev ? "予定を編集" : "予定を追加";
     document.getElementById("f-title").value = ev ? ev.title : "";
     document.getElementById("f-date").value = ev ? ev.date : today;
     document.getElementById("f-time").value = ev ? (ev.time || "") : "";
+    document.getElementById("f-end-date").value = ev ? (ev.endDate || "") : "";
+    document.getElementById("f-end-time").value = ev ? (ev.endTime || "") : "";
+    document.getElementById("f-location").value = ev ? (ev.location || "") : "";
     document.getElementById("f-repeat").value = ev ? ev.repeat : "none";
     document.getElementById("f-until").value = ev ? (ev.repeatUntil || "") : "";
     document.getElementById("f-kind").value = ev ? ev.kind : "auto";
@@ -753,7 +889,7 @@
     formColor = ev ? K.colorKeyFor(ev) : "auto";
     renderColorChoices();
     document.getElementById("f-note").value = ev ? (ev.note || "") : "";
-    document.getElementById("f-delete-row").hidden = !ev;
+    document.getElementById("f-delete-row").hidden = !ev || !!duplicate;
     var card = document.getElementById("form-card");
     card.hidden = false;
     card.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -767,6 +903,9 @@
     var title = document.getElementById("f-title").value.trim();
     var date = document.getElementById("f-date").value;
     var time = document.getElementById("f-time").value;
+    var endDate = document.getElementById("f-end-date").value;
+    var endTime = document.getElementById("f-end-time").value;
+    var location = document.getElementById("f-location").value.trim();
     var repeat = document.getElementById("f-repeat").value;
     var until = document.getElementById("f-until").value;
     var kind = document.getElementById("f-kind").value;
@@ -777,10 +916,19 @@
     if (!title) { toast("タイトルを入れてください"); return; }
     if (!K.parseDate(date)) { toast("日付を入れてください"); return; }
     if (repeat === "none") until = "";
-    if (until && until < date) { toast("終了日が開始日より前です"); return; }
-    var data = { title: title, date: date, time: time || "", repeat: repeat,
+    if (until && until < date) { toast("繰り返しの終了日が開始日より前です"); return; }
+    if (endDate && endDate < date) { toast("終了日が開始日より前です"); return; }
+    if (endTime && !time) { toast("終了時刻は、開始時刻がある時に使えます"); return; }
+    if (endTime && (!endDate || endDate === date) && endTime <= time) {
+      toast("終了時刻が開始時刻より前です"); return;
+    }
+    if (endDate === date) endDate = "";
+    var data = { title: title, date: date, time: time || "",
+                 endDate: endDate || "", endTime: endTime || "",
+                 location: location, repeat: repeat,
                  repeatUntil: until || "", kind: kind, notify: notify,
-                 notifyTime: notifyTime, color: formColor, note: note };
+                 notifyTime: notifyTime, color: formColor, note: note,
+                 exdates: repeat === "none" ? [] : formExdates };
     if (editingId) {
       events = events.map(function (ev) {
         return ev.id === editingId ? Object.assign({}, ev, data) : ev;
@@ -793,7 +941,25 @@
     }
     save(); closeForm(); render();
   }
-  /* 削除はカード側と編集画面の両方から（v0.7でカード側に追加、両方残す） */
+  /* 削除はカード側と編集画面の両方から（v0.7でカード側に追加、両方残す）。
+     繰り返しのカードからは「この回だけ削除／全部削除」を選べる（v0.11） */
+  var pendingDelete = null;
+  function deleteCard(id, occDate) {
+    var ev = events.filter(function (e) { return e.id === id; })[0];
+    if (!ev) return;
+    if (ev.repeat && ev.repeat !== "none" && occDate) {
+      pendingDelete = { id: id, occDate: occDate };
+      document.getElementById("delete-modal-text").textContent =
+        "「" + ev.title + "」（" + dateLabel(occDate) + "の回）を消しますか？";
+      document.getElementById("delete-modal").hidden = false;
+      return;
+    }
+    deleteById(id);
+  }
+  function closeDeleteModal() {
+    pendingDelete = null;
+    document.getElementById("delete-modal").hidden = true;
+  }
   function deleteById(id) {
     if (!id) return;
     var ev = events.filter(function (e) { return e.id === id; })[0];
@@ -839,9 +1005,13 @@
     var reader = new FileReader();
     reader.onload = function () {
       var result = K.parseICS(String(reader.result || ""));
-      result.events.forEach(function (ev) { ev.id = newId(); events.push(ev); });
+      var deduped = K.dedupeImport(events, result.events);
+      deduped.accepted.forEach(function (ev) { ev.id = newId(); events.push(ev); });
       save(); render();
-      var msg = result.events.length + "件を取り込みました。";
+      var msg = deduped.accepted.length + "件を取り込みました。";
+      if (deduped.duplicates) {
+        msg += deduped.duplicates + "件は重複のため飛ばしました。";
+      }
       if (result.skipped) msg += "（読めなかった予定 " + result.skipped + "件）";
       setStatus(msg);
       toast(msg);
@@ -877,6 +1047,7 @@
 
   /* ---------- 操作 ---------- */
   document.addEventListener("click", function (e) {
+    if (e.target.closest("a")) return; /* 場所の地図リンクはそのまま開く */
     var btn = e.target.closest("[data-action]");
     if (!btn) return;
     var action = btn.dataset.action;
@@ -890,8 +1061,25 @@
     else if (action === "color") { formColor = btn.dataset.color; renderColorChoices(); }
     else if (action === "save") saveForm();
     else if (action === "cancel") closeForm();
+    else if (action === "duplicate") {
+      var dev = events.filter(function (x) { return x.id === btn.dataset.id; })[0];
+      if (dev) openForm(dev, true);
+    }
     else if (action === "delete") deleteById(editingId);
-    else if (action === "delete-card") deleteById(btn.dataset.id);
+    else if (action === "delete-card") deleteCard(btn.dataset.id, btn.dataset.occ);
+    else if (action === "delete-one") {
+      if (pendingDelete) {
+        events = K.addExdate(events, pendingDelete.id, pendingDelete.occDate);
+        save(); closeDeleteModal(); render();
+        toast("この回だけ削除しました");
+      }
+    }
+    else if (action === "delete-all") {
+      var delId = pendingDelete && pendingDelete.id;
+      closeDeleteModal();
+      if (delId) deleteById(delId);
+    }
+    else if (action === "delete-cancel") closeDeleteModal();
     else if (action === "notify-toggle") toggleNotify(btn.dataset.id);
     else if (action === "export") exportICS();
     else if (action === "import") document.getElementById("import-file").click();
@@ -921,10 +1109,17 @@
     if (box) box.innerHTML = searchResultsHtml();
   });
   document.addEventListener("change", function (e) {
-    if (e.target.id !== "holiday-toggle") return;
-    settings.showHolidays = !!e.target.checked;
-    saveSettings();
-    toast(settings.showHolidays ? "祝日を表示します" : "祝日を隠しました");
+    if (e.target.id === "holiday-toggle") {
+      settings.showHolidays = !!e.target.checked;
+      saveSettings();
+      toast(settings.showHolidays ? "祝日を表示します" : "祝日を隠しました");
+    } else if (e.target.id === "week-mode") {
+      settings.weekMode = K.normalizeWeekMode(e.target.value);
+      saveSettings(); render();
+    } else if (e.target.id === "font-size") {
+      settings.fontSize = e.target.value === "large" ? "large" : "normal";
+      saveSettings(); applyFontSize();
+    }
   });
   document.getElementById("import-file").addEventListener("change", function (e) {
     if (e.target.files && e.target.files[0]) importFile(e.target.files[0]);

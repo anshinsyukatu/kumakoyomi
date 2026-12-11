@@ -1,5 +1,5 @@
 /*
- * くま暦 v0.10 ロジック（純粋関数）
+ * くま暦 v0.11 ロジック（純粋関数）
  * ブラウザ（window.KumaKoyomi）と Node（module.exports）の両方で読める。
  * 日付はすべて "YYYY-MM-DD" 文字列、時刻は "HH:MM" 文字列で扱う（タイムゾーン事故を避けるため）。
  */
@@ -49,6 +49,21 @@
     var out = [];
     for (var i = 0; i < 7; i++) out.push(addDays(start, i));
     return out;
+  }
+  /*
+   * 週の始まり（v0.11）：mode は 'today7'（今日から7日間、既定）/
+   * 'monday'（月曜始まり）/ 'sunday'（日曜始まり）。不正値は today7。
+   * weekStartFor は、その日を含む週の表示開始日を返す。
+   */
+  function normalizeWeekMode(mode) {
+    return mode === "monday" || mode === "sunday" ? mode : "today7";
+  }
+  function weekStartFor(date, mode) {
+    if (!parseDate(date)) return date;
+    var m = normalizeWeekMode(mode);
+    if (m === "monday") return addDays(date, -((weekday(date) + 6) % 7));
+    if (m === "sunday") return addDays(date, -weekday(date));
+    return date;
   }
   /* b - a の日数 */
   function diffDays(a, b) { return toSerial(b) - toSerial(a); }
@@ -122,6 +137,44 @@
     });
   }
 
+  /* ---------- 例外日・開始終了（v0.11） ----------
+   * exdates：繰り返しの「この回だけ削除」した発生日のリスト（"YYYY-MM-DD"）。
+   * endDate / endTime：終了日・終了時刻（任意。空欄なら従来どおり単日・1時間）。
+   * フィールドなし・不正値は未設定として扱う（既存データ互換）。 */
+  function exdatesOf(ev) {
+    if (!ev || !Array.isArray(ev.exdates)) return [];
+    var seen = {}, out = [];
+    ev.exdates.forEach(function (d) {
+      if (parseDate(d) && !seen[d]) { seen[d] = true; out.push(d); }
+    });
+    return out.sort();
+  }
+  function validTime(t) {
+    return typeof t === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(t) ? t : "";
+  }
+  /* 終了日（開始日より後でなければ ""＝単日扱い） */
+  function endDateOf(ev) {
+    if (!ev || !parseDate(ev.date) || !parseDate(ev.endDate)) return "";
+    return ev.endDate > ev.date ? ev.endDate : "";
+  }
+  /* 何日間にまたがるか（開始日からの日数。単日は0） */
+  function durationDays(ev) {
+    var end = endDateOf(ev);
+    return end ? diffDays(ev.date, end) : 0;
+  }
+  /* 例外日を1件追加した新しい予定配列を返す（元の配列・予定は変えない） */
+  function addExdate(events, id, date) {
+    return (events || []).map(function (ev) {
+      if (ev.id !== id || !parseDate(date)) return ev;
+      var list = exdatesOf(ev);
+      if (list.indexOf(date) < 0) list.push(date);
+      var copy = {};
+      Object.keys(ev).forEach(function (k) { copy[k] = ev[k]; });
+      copy.exdates = list.sort();
+      return copy;
+    });
+  }
+
   /* ---------- 繰り返し展開 ---------- */
   /*
    * ev の発生日を [rangeStart, rangeEnd]（両端含む）の中で列挙する。
@@ -130,6 +183,11 @@
    * repeatUntil があればその日まで（含む）。
    */
   function expandEvent(ev, rangeStart, rangeEnd) {
+    var ex = {};
+    exdatesOf(ev).forEach(function (d) { ex[d] = true; });
+    return expandRaw(ev, rangeStart, rangeEnd).filter(function (d) { return !ex[d]; });
+  }
+  function expandRaw(ev, rangeStart, rangeEnd) {
     var out = [];
     var start = parseDate(ev.date);
     if (!start || !parseDate(rangeStart) || !parseDate(rangeEnd)) return out;
@@ -176,18 +234,30 @@
     return out;
   }
 
-  /* 範囲内の全発生分 [{event, date}] を日付→時刻（終日が先）順に */
+  /*
+   * 範囲内の全発生分 [{event, date, occDate, dayIndex, dayCount}] を
+   * 日付→時刻（終日が先）順に。date は表示日、occDate は発生開始日。
+   * 複数日にまたがる予定（endDate あり）は、かかる各日に1件ずつ出し、
+   * dayIndex（何日目）/ dayCount（全何日間）が付く（v0.11）。
+   */
   function occurrencesFor(events, rangeStart, rangeEnd) {
     var list = [];
     (events || []).forEach(function (ev) {
-      expandEvent(ev, rangeStart, rangeEnd).forEach(function (date) {
-        list.push({ event: ev, date: date });
+      var dur = durationDays(ev);
+      expandEvent(ev, addDays(rangeStart, -dur), rangeEnd).forEach(function (start) {
+        for (var i = 0; i <= dur; i++) {
+          var date = addDays(start, i);
+          if (date < rangeStart || date > rangeEnd) continue;
+          list.push({ event: ev, date: date, occDate: start,
+                      dayIndex: i + 1, dayCount: dur + 1 });
+        }
       });
     });
     list.sort(function (a, b) {
       if (a.date !== b.date) return a.date < b.date ? -1 : 1;
       var ta = a.event.time || "", tb = b.event.time || "";
       if (ta !== tb) return ta < tb ? -1 : 1;
+      if (a.dayIndex !== b.dayIndex) return a.dayIndex - b.dayIndex;
       return a.event.title < b.event.title ? -1 : 1;
     });
     return list;
@@ -200,6 +270,18 @@
     if (diff < 0) return null;
     if (diff === 0) return "今日";
     return "あと" + diff + "日";
+  }
+  /*
+   * 期限の近さ（v0.11）：⏳期限あり・🎬最終で残り3日以内（当日含む）は
+   * より強い赤＋太字で目立たせる。#8E0000 は白地・くまカラー地とも
+   * コントラスト4.5:1以上（テストで計算確認）。
+   */
+  var URGENT_COLOR = "#8E0000";
+  function isUrgent(ev, occDate, today) {
+    if (!ev || (ev.kind !== "deadline" && ev.kind !== "final")) return false;
+    if (!parseDate(occDate) || !parseDate(today)) return false;
+    var diff = diffDays(today, occDate);
+    return diff >= 0 && diff <= 3;
   }
   /* お知らせ段階。14日以内に入ったら最も近い段階名、範囲外は null */
   function noticeStage(diff) {
@@ -371,7 +453,7 @@
     var lines = [
       "BEGIN:VCALENDAR",
       "VERSION:2.0",
-      "PRODID:-//hiro//kumakoyomi v0.10//JA",
+      "PRODID:-//hiro//kumakoyomi v0.11//JA",
       "CALSCALE:GREGORIAN",
       "BEGIN:VTIMEZONE",
       "TZID:Asia/Tokyo",
@@ -388,16 +470,29 @@
       lines.push("BEGIN:VEVENT");
       lines.push("UID:" + (ev.id || "event") + "@kumakoyomi");
       lines.push("DTSTAMP:" + stamp);
+      /*
+       * 開始・終了（v0.11）：endDate / endTime があれば DTEND に反映する。
+       * 終了未指定の時刻予定は従来どおり1時間後、終日は翌日（.icsのDTENDは排他的）。
+       * 複数日で終了時刻が空欄なら、開始時刻と同じ時刻に終わる形にする。
+       */
+      var endD = endDateOf(ev);
+      var endT = validTime(ev.endTime);
       if (ev.time) {
         lines.push("DTSTART;TZID=Asia/Tokyo:" + icsDateTime(ev.date, ev.time));
-        /* 終了は1時間後（日付またぎ対応） */
-        var p = ev.time.split(":"), endMin = (+p[0]) * 60 + (+p[1]) + 60;
-        var endDate = addDays(ev.date, Math.floor(endMin / 1440));
-        var endTime = pad2(Math.floor((endMin % 1440) / 60)) + ":" + pad2(endMin % 60);
-        lines.push("DTEND;TZID=Asia/Tokyo:" + icsDateTime(endDate, endTime));
+        var eDate, eTime;
+        if (endD) {
+          eDate = endD; eTime = endT || ev.time;
+        } else if (endT && endT > ev.time) {
+          eDate = ev.date; eTime = endT;
+        } else {
+          var p = ev.time.split(":"), endMin = (+p[0]) * 60 + (+p[1]) + 60;
+          eDate = addDays(ev.date, Math.floor(endMin / 1440));
+          eTime = pad2(Math.floor((endMin % 1440) / 60)) + ":" + pad2(endMin % 60);
+        }
+        lines.push("DTEND;TZID=Asia/Tokyo:" + icsDateTime(eDate, eTime));
       } else {
         lines.push("DTSTART;VALUE=DATE:" + icsDate(ev.date));
-        lines.push("DTEND;VALUE=DATE:" + icsDate(addDays(ev.date, 1)));
+        lines.push("DTEND;VALUE=DATE:" + icsDate(addDays(endD || ev.date, 1)));
       }
       if (ev.repeat && ev.repeat !== "none") {
         var freq = { daily: "DAILY", weekly: "WEEKLY", monthly: "MONTHLY", yearly: "YEARLY" }[ev.repeat];
@@ -405,7 +500,19 @@
         if (ev.repeatUntil) rrule += ";UNTIL=" + icsUntil(ev);
         lines.push(rrule);
       }
+      /* 例外日（v0.11）：この回だけ削除した発生日は EXDATE で残す */
+      var exdates = exdatesOf(ev);
+      if (exdates.length && ev.repeat && ev.repeat !== "none") {
+        if (ev.time) {
+          lines.push("EXDATE;TZID=Asia/Tokyo:" + exdates.map(function (d) {
+            return icsDateTime(d, ev.time);
+          }).join(","));
+        } else {
+          lines.push("EXDATE;VALUE=DATE:" + exdates.map(icsDate).join(","));
+        }
+      }
       lines.push("SUMMARY:" + escapeText((icon ? icon + " " : "") + ev.title));
+      if (ev.location) lines.push("LOCATION:" + escapeText(ev.location));
       if (ev.note) lines.push("DESCRIPTION:" + escapeText(ev.note));
       /* 予定ごとの色（v0.5）：auto以外だけ独自プロパティで残す */
       var colorKey = colorKeyFor(ev);
@@ -553,6 +660,17 @@
       } else if (name === "DTSTART") {
         var dt = parseIcsDateTime(value);
         if (dt) { cur.date = dt.date; cur.time = dt.time; }
+      } else if (name === "DTEND") {
+        var de = parseIcsDateTime(value);
+        if (de) { cur._endDate = de.date; cur._endTime = de.time; }
+      } else if (name === "EXDATE") {
+        cur._exdates = cur._exdates || [];
+        value.split(",").forEach(function (v) {
+          var xd = parseIcsDateTime(v);
+          if (xd) cur._exdates.push(xd.date);
+        });
+      } else if (name === "LOCATION") {
+        cur.location = unescapeText(value);
       } else if (name === "RRULE") {
         value.split(";").forEach(function (part) {
           var kv = part.split("=");
@@ -579,9 +697,41 @@
       ev.notify = ev._hasAlarm ? "on" : "off";
       ev.notifyTime = restoreNotifyTime(ev);
       if (!ev.color) ev.color = "auto";
+      if (!ev.location) ev.location = "";
+      ev.exdates = exdatesOf({ exdates: ev._exdates || [] });
+      /*
+       * 終了の復元（v0.11）：終日のDTENDは排他的なので前日が終了日。
+       * 時刻予定で「開始+1時間」は既定形なので未指定に戻す。
+       * 複数日で終了時刻＝開始時刻も未指定に戻す（書き出しの既定形）。
+       */
+      ev.endDate = ""; ev.endTime = "";
+      if (ev._endDate) {
+        if (!ev.time) {
+          var lastDay = addDays(ev._endDate, -1);
+          if (lastDay > ev.date) ev.endDate = lastDay;
+        } else if (ev._endDate > ev.date) {
+          /* 開始+1時間で日付をまたいだだけなら既定形（未指定に戻す） */
+          var sMin = (+ev.time.slice(0, 2)) * 60 + (+ev.time.slice(3, 5));
+          var eMin = diffDays(ev.date, ev._endDate) * 1440 +
+            (+(ev._endTime || "00:00").slice(0, 2)) * 60 +
+            (+(ev._endTime || "00:00").slice(3, 5));
+          if (eMin - sMin !== 60) {
+            ev.endDate = ev._endDate;
+            if (ev._endTime && ev._endTime !== ev.time) ev.endTime = ev._endTime;
+          }
+        } else if (ev._endDate === ev.date && ev._endTime > ev.time) {
+          var sp = ev.time.split(":");
+          var plus1 = (+sp[0]) * 60 + (+sp[1]) + 60;
+          var plus1Time = pad2(Math.floor((plus1 % 1440) / 60)) + ":" + pad2(plus1 % 60);
+          if (!(plus1 < 1440 && ev._endTime === plus1Time)) ev.endTime = ev._endTime;
+        }
+      }
       delete ev._repeatHint;
       delete ev._hasAlarm;
       delete ev._triggers;
+      delete ev._exdates;
+      delete ev._endDate;
+      delete ev._endTime;
     });
     return { events: events, skipped: skipped };
   }
@@ -673,7 +823,8 @@
     if (!q) return [];
     return (events || []).filter(function (ev) {
       return String(ev.title || "").toLowerCase().indexOf(q) >= 0 ||
-        String(ev.note || "").toLowerCase().indexOf(q) >= 0;
+        String(ev.note || "").toLowerCase().indexOf(q) >= 0 ||
+        String(ev.location || "").toLowerCase().indexOf(q) >= 0;
     }).slice().sort(function (a, b) {
       if (a.date !== b.date) return a.date < b.date ? -1 : 1;
       var ta = a.time || "", tb = b.time || "";
@@ -682,10 +833,32 @@
     });
   }
 
+  /* ---------- 読み込みの重複チェック（v0.11） ----------
+   * 同じ予定名・同じ開始日・同じ開始時刻の予定が既にあれば重複とみなす。
+   * 取り込む側同士の重複も、受け入れた分と比べて飛ばす。 */
+  function isDuplicateEvent(existing, candidate) {
+    if (!existing || !candidate) return false;
+    return String(existing.title || "").trim() === String(candidate.title || "").trim() &&
+      existing.date === candidate.date &&
+      (existing.time || "") === (candidate.time || "");
+  }
+  function dedupeImport(existingEvents, incoming) {
+    var pool = (existingEvents || []).slice();
+    var accepted = [], duplicates = 0;
+    (incoming || []).forEach(function (ev) {
+      var dup = pool.some(function (e) { return isDuplicateEvent(e, ev); });
+      if (dup) { duplicates++; return; }
+      accepted.push(ev);
+      pool.push(ev);
+    });
+    return { accepted: accepted, duplicates: duplicates };
+  }
+
   /* ---------- バージョンの履歴（v0.9、使い方タブに表示） ----------
      利用者向けの言葉で、新しい順。版を上げたら先頭に1件足し、VERSION も合わせる。 */
-  var VERSION = "v0.10";
+  var VERSION = "v0.11";
   var VERSION_HISTORY = [
+    { version: "v0.11", text: "この回だけ削除、開始・終了の日付と時刻、複製、週の始まりの選択、場所、読み込みの重複チェック、月表示の予定名、文字サイズ、期限が近い時の色を追加。" },
     { version: "v0.10", text: "週タブの一番下にも前週／翌週ボタンを追加（今週以外では「今週に戻る」も）。" },
     { version: "v0.9", text: "「使い方」タブを追加。使い方とバージョンの履歴をここに集めた。" },
     { version: "v0.8", text: "予定カードの右に編集・削除・通知を縦に並べた。カードの🔔で通知のオンオフを切り替えられるように。「期限」は「期限あり」に。" },
@@ -703,6 +876,10 @@
     ICONS: ICONS,
     parseDate: parseDate, daysInMonth: daysInMonth, fmtDate: fmtDate,
     addDays: addDays, shiftDate: shiftDate, weekDates: weekDates,
+    normalizeWeekMode: normalizeWeekMode, weekStartFor: weekStartFor,
+    exdatesOf: exdatesOf, endDateOf: endDateOf, durationDays: durationDays,
+    addExdate: addExdate, URGENT_COLOR: URGENT_COLOR, isUrgent: isUrgent,
+    isDuplicateEvent: isDuplicateEvent, dedupeImport: dedupeImport,
     diffDays: diffDays, weekday: weekday, todayStr: todayStr,
     iconFor: iconFor, KIND_COLORS: KIND_COLORS, kindKeyFor: kindKeyFor,
     EVENT_COLORS: EVENT_COLORS, colorKeyFor: colorKeyFor,
