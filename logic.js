@@ -1,5 +1,5 @@
 /*
- * くま暦 v0.20 ロジック（純粋関数）
+ * くま暦 v0.21 ロジック（純粋関数）
  * ブラウザ（window.KumaKoyomi）と Node（module.exports）の両方で読める。
  * 日付はすべて "YYYY-MM-DD" 文字列、時刻は "HH:MM" 文字列で扱う（タイムゾーン事故を避けるため）。
  */
@@ -486,7 +486,7 @@
     var lines = [
       "BEGIN:VCALENDAR",
       "VERSION:2.0",
-      "PRODID:-//hiro//kumakoyomi v0.20//JA",
+      "PRODID:-//hiro//kumakoyomi v0.21//JA",
       "CALSCALE:GREGORIAN",
       "BEGIN:VTIMEZONE",
       "TZID:Asia/Tokyo",
@@ -889,8 +889,9 @@
 
   /* ---------- バージョンの履歴（v0.9、使い方タブに表示） ----------
      利用者向けの言葉で、新しい順。版を上げたら先頭に1件足し、VERSION も合わせる。 */
-  var VERSION = "v0.20";
+  var VERSION = "v0.21";
   var VERSION_HISTORY = [
+    { version: "v0.21", text: "使い方の純正カレンダーへの追加手順を実機確認に合わせて修正。「カレンダーに追加」の後にカレンダーを選ぶことと、確認しないと既定のカレンダーに入る注意を明記。" },
     { version: "v0.20", text: "使い方に、純正カレンダー（iPhone）側の予定入れ替え手順を追加。" },
     { version: "v0.19", text: "データタブに「予定を全部消す」を追加。予定を入れ替える時に、古い予定をまとめて消せる。" },
     { version: "v0.18", text: "予定に「済み」チェックを追加。終わった回に印を付けられ、お知らせには出なくなる。" },
