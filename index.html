@@ -10,7 +10,7 @@
 <meta name="theme-color" content="#f0dcbc" />
 <title>くま暦</title>
 <style>
-  /* くま暦 v0.9
+  /* くま暦 v0.10
      配色は家族ルック：背景は白、カードは「くまカラー」#f0dcbc、文字 #3a352d、アクセント #8c4a12。
      種類ごとの文字色（logic.js KIND_COLORS）：毎日#8C4A12／毎週#1256A0／毎月#1B6B3A／
      不定期#6A1B9A／期限#B71C1C／最終#AD1457。全色、白地とくまカラー地の両方で4.5:1以上。
@@ -287,7 +287,7 @@
   <header class="top">
     <h1>くま暦<span class="bear-c" role="img" aria-label="くまま"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6.8" cy="5.4" r="2.7" fill="currentColor"/><circle cx="17.2" cy="5.4" r="2.7" fill="currentColor"/><path d="M12 20.8c-4.3 0-7-2.6-7-6.2C5 10.7 8.1 7.5 12 7.5s7 3.2 7 7.1c0 3.6-2.7 6.2-7 6.2Z" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linejoin="round"/><circle cx="9.4" cy="13.3" r="1.1" fill="currentColor"/><circle cx="14.6" cy="13.3" r="1.1" fill="currentColor"/><path d="M10.1 16.2c.6.5 1.2.8 1.9.8s1.3-.3 1.9-.8" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/></svg></span></h1>
     <p class="tagline">Museの予定だけのカレンダー<br />データは端末の中だけ・無登録・無料</p>
-    <span class="ver">v0.9</span>
+    <span class="ver">v0.10</span>
   </header>
 
   <nav class="tabs" id="tabs">
@@ -576,13 +576,16 @@
   }
   function renderWeek() {
     var dates = K.weekDates(weekCursor);
-    var html = navRowHtml("week-prev", "前週",
+    /* 週は縦長になるため、前週／翌週（今週以外では「今週に戻る」も）を
+       上部と一番下の両方に置く（v0.10）。今日・月には付けない */
+    var nav = navRowHtml("week-prev", "前週",
       dateLabel(dates[0]) + "〜" + dateLabel(dates[6]),
       "week-next", "翌週",
       weekCursor !== today ? "week-today" : "", "今週に戻る");
-    if (!events.length) return html + emptyStateHtml();
+    if (!events.length) return nav + emptyStateHtml();
+    var html = nav;
     dates.forEach(function (date) { html += daySection(date); });
-    return html;
+    return html + nav;
   }
   function renderMonth() {
     var y = monthCursor.y, m = monthCursor.m;

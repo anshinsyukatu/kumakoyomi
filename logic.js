@@ -1,5 +1,5 @@
 /*
- * くま暦 v0.9 ロジック（純粋関数）
+ * くま暦 v0.10 ロジック（純粋関数）
  * ブラウザ（window.KumaKoyomi）と Node（module.exports）の両方で読める。
  * 日付はすべて "YYYY-MM-DD" 文字列、時刻は "HH:MM" 文字列で扱う（タイムゾーン事故を避けるため）。
  */
@@ -371,7 +371,7 @@
     var lines = [
       "BEGIN:VCALENDAR",
       "VERSION:2.0",
-      "PRODID:-//hiro//kumakoyomi v0.9//JA",
+      "PRODID:-//hiro//kumakoyomi v0.10//JA",
       "CALSCALE:GREGORIAN",
       "BEGIN:VTIMEZONE",
       "TZID:Asia/Tokyo",
@@ -684,8 +684,9 @@
 
   /* ---------- バージョンの履歴（v0.9、使い方タブに表示） ----------
      利用者向けの言葉で、新しい順。版を上げたら先頭に1件足し、VERSION も合わせる。 */
-  var VERSION = "v0.9";
+  var VERSION = "v0.10";
   var VERSION_HISTORY = [
+    { version: "v0.10", text: "週タブの一番下にも前週／翌週ボタンを追加（今週以外では「今週に戻る」も）。" },
     { version: "v0.9", text: "「使い方」タブを追加。使い方とバージョンの履歴をここに集めた。" },
     { version: "v0.8", text: "予定カードの右に編集・削除・通知を縦に並べた。カードの🔔で通知のオンオフを切り替えられるように。「期限」は「期限あり」に。" },
     { version: "v0.7", text: "予定カードにも削除ボタンを追加。祝日の表示／非表示と、予定の検索を追加。" },
