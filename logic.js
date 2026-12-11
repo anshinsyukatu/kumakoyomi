@@ -1,5 +1,5 @@
 /*
- * くま暦 v0.12 ロジック（純粋関数）
+ * くま暦 v0.13 ロジック（純粋関数）
  * ブラウザ（window.KumaKoyomi）と Node（module.exports）の両方で読める。
  * 日付はすべて "YYYY-MM-DD" 文字列、時刻は "HH:MM" 文字列で扱う（タイムゾーン事故を避けるため）。
  */
@@ -317,20 +317,44 @@
   }
 
   /* ---------- サンプル ---------- */
+  /* 見本の型。印（sample:true）のない既存の見本は、この型
+     （予定名・繰り返し・種類・時刻の組み合わせ）で識別する（v0.13） */
+  var SAMPLE_PATTERNS = [
+    { title: "動画公開", time: "19:00", repeat: "daily", kind: "auto" },
+    { title: "週刊記事の下書き", time: "05:30", repeat: "weekly", kind: "auto" },
+    { title: "申込締切", time: "", repeat: "none", kind: "deadline" },
+    { title: "毎月の振り返り", time: "", repeat: "monthly", kind: "auto" },
+    { title: "最終話公開", time: "19:00", repeat: "none", kind: "final" }
+  ];
   function sampleEvents(today) {
     return [
       { title: "動画公開", date: today, time: "19:00", repeat: "daily",
-        repeatUntil: addDays(today, 60), kind: "auto",
+        repeatUntil: addDays(today, 60), kind: "auto", sample: true,
         note: "サンプルです。自由に編集・削除してください。" },
       { title: "週刊記事の下書き", date: addDays(today, 3), time: "05:30",
-        repeat: "weekly", repeatUntil: "", kind: "auto", note: "" },
+        repeat: "weekly", repeatUntil: "", kind: "auto", note: "", sample: true },
       { title: "申込締切", date: addDays(today, 10), time: "",
-        repeat: "none", repeatUntil: "", kind: "deadline", note: "" },
+        repeat: "none", repeatUntil: "", kind: "deadline", note: "", sample: true },
       { title: "毎月の振り返り", date: today, time: "",
-        repeat: "monthly", repeatUntil: "", kind: "auto", note: "" },
+        repeat: "monthly", repeatUntil: "", kind: "auto", note: "", sample: true },
       { title: "最終話公開", date: addDays(today, 45), time: "19:00",
-        repeat: "none", repeatUntil: "", kind: "final", note: "" }
+        repeat: "none", repeatUntil: "", kind: "final", note: "", sample: true }
     ];
+  }
+  function isSampleEvent(ev) {
+    if (!ev) return false;
+    if (ev.sample === true) return true;
+    if (ev.sample === false) return false; /* 編集・複製して保存した予定は自分の予定 */
+    return SAMPLE_PATTERNS.some(function (p) {
+      return ev.title === p.title && (ev.time || "") === p.time &&
+        (ev.repeat || "none") === p.repeat && (ev.kind || "auto") === p.kind;
+    });
+  }
+  function countSampleEvents(events) {
+    return (events || []).filter(isSampleEvent).length;
+  }
+  function removeSampleEvents(events) {
+    return (events || []).filter(function (ev) { return !isSampleEvent(ev); });
   }
 
   /* ---------- .ics 書き出し ---------- */
@@ -453,7 +477,7 @@
     var lines = [
       "BEGIN:VCALENDAR",
       "VERSION:2.0",
-      "PRODID:-//hiro//kumakoyomi v0.12//JA",
+      "PRODID:-//hiro//kumakoyomi v0.13//JA",
       "CALSCALE:GREGORIAN",
       "BEGIN:VTIMEZONE",
       "TZID:Asia/Tokyo",
@@ -856,8 +880,9 @@
 
   /* ---------- バージョンの履歴（v0.9、使い方タブに表示） ----------
      利用者向けの言葉で、新しい順。版を上げたら先頭に1件足し、VERSION も合わせる。 */
-  var VERSION = "v0.12";
+  var VERSION = "v0.13";
   var VERSION_HISTORY = [
+    { version: "v0.13", text: "使い方の「はじめに」を分かりやすく書き換え。見本の予定を全部消すボタンを追加。.icsをiPhoneのカレンダーに入れる手順（メール添付）を明記。" },
     { version: "v0.12", text: "転載・再配布の注意書きを赤い太字にして、目立つようにした。" },
     { version: "v0.11", text: "この回だけ削除、開始・終了の日付と時刻、複製、週の始まりの選択、場所、読み込みの重複チェック、月表示の予定名、文字サイズ、期限が近い時の色を追加。" },
     { version: "v0.10", text: "週タブの一番下にも前週／翌週ボタンを追加（今週以外では「今週に戻る」も）。" },
@@ -888,6 +913,8 @@
     expandEvent: expandEvent, occurrencesFor: occurrencesFor,
     remainingLabel: remainingLabel, noticeStage: noticeStage,
     doneKey: doneKey, notices: notices, sampleEvents: sampleEvents,
+    isSampleEvent: isSampleEvent, countSampleEvents: countSampleEvents,
+    removeSampleEvents: removeSampleEvents,
     buildICS: buildICS, parseICS: parseICS, foldLine: foldLine, utf8Len: utf8Len,
     notifyFor: notifyFor, alarmDaysFor: alarmDaysFor, hasNotify: hasNotify,
     notifyButtonLabel: notifyButtonLabel, toggledNotify: toggledNotify,
