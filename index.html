@@ -10,7 +10,7 @@
 <meta name="theme-color" content="#f0dcbc" />
 <title>くま暦</title>
 <style>
-  /* くま暦 v0.13
+  /* くま暦 v0.14
      配色は家族ルック：背景は白、カードは「くまカラー」#f0dcbc、文字 #3a352d、アクセント #8c4a12。
      種類ごとの文字色（logic.js KIND_COLORS）：毎日#8C4A12／毎週#1256A0／毎月#1B6B3A／
      不定期#6A1B9A／期限#B71C1C／最終#AD1457。全色、白地とくまカラー地の両方で4.5:1以上。
@@ -173,14 +173,14 @@
 
   /* 月ビュー */
   .legend{display:flex;flex-wrap:wrap;gap:2px 10px;margin:6px 2px 0;font-size:12px;font-weight:700}
-  .cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;margin-top:5px}
+  .cal-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;margin-top:5px}
   .cal-dow{text-align:center;font-size:11px;font-weight:700;color:#6B6151;padding:1px 0}
   .cal-dow.sun{color:#B71C1C}
   .cal-dow.sat{color:#1256A0}
   .cal-cell{
     background:#FFFFFF;color:#3A352D;border:1px solid #E7DCC4;border-radius:9px;
-    min-height:42px;padding:2px 4px;text-align:left;font-size:13.5px;
-    display:flex;flex-direction:column;align-items:flex-start;
+    min-height:42px;min-width:0;padding:2px 4px;text-align:left;font-size:13.5px;
+    display:flex;flex-direction:column;align-items:flex-start;overflow:hidden;
   }
   .cal-cell .dnum{line-height:1.15}
   .cal-cell .dnum.holiday{color:#B71C1C;font-weight:800}
@@ -194,7 +194,7 @@
   .cal-cell.selected{background:#8C4A12;color:#FFFFFF;border-color:#8C4A12;font-weight:800}
   .cal-cell .dots{display:flex;gap:2px;margin-top:2px;min-height:8px}
   .cal-cell .dot{width:8px;height:8px;border-radius:50%;flex:0 0 auto}
-  .cal-cell.selected .dot{border:1px solid #FFFFFF}
+  .cal-cell.selected .dot{background:#FFFFFF !important;border:1px solid #FFFFFF}
 
   /* データタブ：設定と検索（v0.7） */
   .setting-row{
@@ -230,9 +230,10 @@
   /* 月セルの最初の予定名（v0.11） */
   .cal-cell .first-title{
     font-size:9.5px;font-weight:700;line-height:1.15;margin-top:1px;
-    max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+    align-self:stretch;min-width:0;max-width:100%;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
   }
-  .cal-cell.selected .first-title{color:#FFFFFF}
+  .cal-cell.selected .first-title{color:#FFFFFF !important}
   /* 設定の選択欄（週の始まり・文字サイズ。v0.11） */
   .setting-select{display:flex;align-items:center;gap:8px;margin-top:12px;font-size:14.5px;font-weight:700;color:#3A352D}
   .setting-select select{flex:1;width:auto}
@@ -307,13 +308,13 @@
     .cal-cell.other{color:#6B6151;background:#FAF6EC}
     .cal-cell.today{background:#F0DCBC;color:#3A352D;border-color:#B39B6D}
     .cal-cell.selected{background:#8C4A12;color:#FFFFFF;border-color:#8C4A12}
-    .cal-cell.selected .dot{border-color:#FFFFFF}
+    .cal-cell.selected .dot{background:#FFFFFF !important;border-color:#FFFFFF}
     .cal-cell .dnum.holiday,.cal-cell .holiday-name{color:#B71C1C}
     .cal-cell.selected .dnum.holiday,.cal-cell.selected .holiday-name{color:#FFFFFF}
     .setting-select{color:#3A352D}
     .modal-box{background:#FFFFFF;color:#3A352D;border-color:#C9B98F}
     .modal-box h2,.modal-box p{color:#3A352D}
-    .cal-cell.selected .first-title{color:#FFFFFF}
+    .cal-cell.selected .first-title{color:#FFFFFF !important}
     .update-btn{background:#8C4A12;color:#FFFFFF}
     .toast{background:#3A352D;color:#FFFFFF}
   }
@@ -324,7 +325,7 @@
   <header class="top">
     <h1>くま暦<span class="bear-c" role="img" aria-label="くまま"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6.8" cy="5.4" r="2.7" fill="currentColor"/><circle cx="17.2" cy="5.4" r="2.7" fill="currentColor"/><path d="M12 20.8c-4.3 0-7-2.6-7-6.2C5 10.7 8.1 7.5 12 7.5s7 3.2 7 7.1c0 3.6-2.7 6.2-7 6.2Z" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linejoin="round"/><circle cx="9.4" cy="13.3" r="1.1" fill="currentColor"/><circle cx="14.6" cy="13.3" r="1.1" fill="currentColor"/><path d="M10.1 16.2c.6.5 1.2.8 1.9.8s1.3-.3 1.9-.8" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/></svg></span></h1>
     <p class="tagline">このアプリは無料です。有料記事の購入者向けです。<br />URLの転載・再配布はご遠慮ください。</p>
-    <span class="ver">v0.13</span>
+    <span class="ver">v0.14</span>
   </header>
 
   <nav class="tabs" id="tabs">
