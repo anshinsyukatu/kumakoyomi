@@ -10,7 +10,7 @@
 <meta name="theme-color" content="#f0dcbc" />
 <title>くま暦</title>
 <style>
-  /* くま暦 v0.6
+  /* くま暦 v0.7
      配色は家族ルック：背景は白、カードは「くまカラー」#f0dcbc、文字 #3a352d、アクセント #8c4a12。
      種類ごとの文字色（logic.js KIND_COLORS）：毎日#8C4A12／毎週#1256A0／毎月#1B6B3A／
      不定期#6A1B9A／期限#B71C1C／最終#AD1457。全色、白地とくまカラー地の両方で4.5:1以上。
@@ -70,6 +70,9 @@
   .notice-row .when{margin-left:auto;font-size:12.5px;white-space:nowrap}
 
   .day-head{font-size:15px;font-weight:800;color:#3A352D;margin:12px 2px 4px}
+  /* 祝日名（v0.7）：赤 #B71C1C は白地6.57:1・くまカラー地4.90:1 */
+  .holiday-label{color:#B71C1C;font-size:13px;font-weight:700;margin-left:6px}
+  .nav-label .holiday-label{font-size:13.5px}
   .day-head .today-mark{
     background:#8C4A12;color:#FFFFFF;border-radius:999px;
     font-size:11.5px;font-weight:700;padding:1px 8px;margin-left:6px;vertical-align:2px;
@@ -95,6 +98,12 @@
     flex:0 0 auto;border:1.4px solid;background:#FFFFFF;
     border-radius:999px;padding:3px 12px;font-size:12.5px;font-weight:700;
   }
+  /* 削除は予定カード側（編集画面の中ではない。v0.7）。編集と間隔を空けて赤系で */
+  .delete-btn{
+    flex:0 0 auto;border:1.4px solid #B71C1C;background:#FFFFFF;color:#B71C1C;
+    border-radius:999px;padding:3px 12px;font-size:12.5px;font-weight:700;margin-left:4px;
+  }
+  .notice-row .delete-btn{padding:1px 10px;font-size:12px}
 
   /* ボタン */
   .btn{
@@ -106,7 +115,7 @@
   .btn.big{width:100%;padding:9px;font-size:15px;margin-top:10px}
   .btn-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
   .btn-row .btn{flex:1;white-space:nowrap}
-  /* 削除は保存と間違えないよう、離した行に置く（v0.6） */
+  /* 編集画面の削除は保存と間違えないよう、離した行に置く（v0.6。v0.7でカード側にも追加し両方残す） */
   .delete-row{margin-top:18px}
   .delete-row .btn{width:100%}
 
@@ -158,12 +167,30 @@
     display:flex;flex-direction:column;align-items:flex-start;
   }
   .cal-cell .dnum{line-height:1.15}
+  .cal-cell .dnum.holiday{color:#B71C1C;font-weight:800}
+  .cal-cell .holiday-name{
+    color:#B71C1C;font-size:9.5px;font-weight:700;line-height:1.15;
+    word-break:break-all;margin-top:1px;
+  }
+  .cal-cell.selected .dnum.holiday,.cal-cell.selected .holiday-name{color:#FFFFFF}
   .cal-cell.other{color:#6B6151;background:#FAF6EC}
   .cal-cell.today{background:#F0DCBC;color:#3A352D;border-color:#B39B6D;font-weight:800}
   .cal-cell.selected{background:#8C4A12;color:#FFFFFF;border-color:#8C4A12;font-weight:800}
   .cal-cell .dots{display:flex;gap:2px;margin-top:2px;min-height:8px}
   .cal-cell .dot{width:8px;height:8px;border-radius:50%;flex:0 0 auto}
   .cal-cell.selected .dot{border:1px solid #FFFFFF}
+
+  /* データタブ：設定と検索（v0.7） */
+  .setting-row{
+    display:flex;align-items:center;gap:8px;margin-top:12px;
+    font-size:14.5px;font-weight:700;color:#3A352D;cursor:pointer;
+  }
+  .setting-row input[type="checkbox"]{
+    width:20px;height:20px;accent-color:#8C4A12;flex:0 0 auto;margin:0;
+  }
+  .search-results{margin-top:4px}
+  .search-results .occ{cursor:pointer}
+  .occ-kind{font-size:12px;font-weight:700;white-space:nowrap}
 
   .status-line{color:#6B6151;font-size:13px;margin-top:8px;min-height:1.4em}
   footer.foot{margin-top:14px;color:#6B6151;font-size:12px;text-align:center}
@@ -205,6 +232,9 @@
     .occ{background:#FFFFFF;border-color:#DECFA6}
     .remain{background:#F0DCBC}
     .edit-btn{background:#FFFFFF}
+    .delete-btn{background:#FFFFFF;color:#B71C1C;border-color:#B71C1C}
+    .holiday-label{color:#B71C1C}
+    .setting-row{color:#3A352D}
     .btn{background:#FFFFFF;color:#3A352D;border-color:#C9B98F}
     .btn.primary{background:#8C4A12;color:#FFFFFF;border-color:#8C4A12}
     .btn.danger{background:#FFFFFF;color:#B71C1C;border-color:#B71C1C}
@@ -224,6 +254,8 @@
     .cal-cell.today{background:#F0DCBC;color:#3A352D;border-color:#B39B6D}
     .cal-cell.selected{background:#8C4A12;color:#FFFFFF;border-color:#8C4A12}
     .cal-cell.selected .dot{border-color:#FFFFFF}
+    .cal-cell .dnum.holiday,.cal-cell .holiday-name{color:#B71C1C}
+    .cal-cell.selected .dnum.holiday,.cal-cell.selected .holiday-name{color:#FFFFFF}
     .update-btn{background:#8C4A12;color:#FFFFFF}
     .toast{background:#3A352D;color:#FFFFFF}
   }
@@ -234,7 +266,7 @@
   <header class="top">
     <h1>くま暦<span class="bear-c" role="img" aria-label="くまま"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6.8" cy="5.4" r="2.7" fill="currentColor"/><circle cx="17.2" cy="5.4" r="2.7" fill="currentColor"/><path d="M12 20.8c-4.3 0-7-2.6-7-6.2C5 10.7 8.1 7.5 12 7.5s7 3.2 7 7.1c0 3.6-2.7 6.2-7 6.2Z" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linejoin="round"/><circle cx="9.4" cy="13.3" r="1.1" fill="currentColor"/><circle cx="14.6" cy="13.3" r="1.1" fill="currentColor"/><path d="M10.1 16.2c.6.5 1.2.8 1.9.8s1.3-.3 1.9-.8" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/></svg></span></h1>
     <p class="tagline">Museの予定だけのカレンダー<br />データは端末の中だけ・無登録・無料</p>
-    <span class="ver">v0.6</span>
+    <span class="ver">v0.7</span>
   </header>
 
   <nav class="tabs" id="tabs">
@@ -331,6 +363,7 @@
   "use strict";
   var K = window.KumaKoyomi;
   var EV_KEY = "kumakoyomi.events.v1";
+  var SETTINGS_KEY = "kumakoyomi.settings.v1";
   var DOW = ["日", "月", "火", "水", "木", "金", "土"];
   var LEGEND = [
     ["daily", "🔁 毎日"], ["weekly", "📅 毎週"], ["monthly", "🗓 毎月"],
@@ -354,6 +387,27 @@
   var weekCursor = today; /* 週タブの表示開始日（前週／翌週で移動。v0.6） */
   var editingId = null;
   var statusMsg = "";
+  var searchQuery = "";
+  /* 設定（v0.7）：祝日の表示／非表示。既定オン */
+  var settings = loadSettings();
+  function loadSettings() {
+    try {
+      var raw = localStorage.getItem(SETTINGS_KEY);
+      var val = raw ? JSON.parse(raw) : null;
+      if (val && typeof val === "object") {
+        return { showHolidays: val.showHolidays !== false };
+      }
+    } catch (e) {}
+    return { showHolidays: true };
+  }
+  function saveSettings() {
+    try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); }
+    catch (e) { toast("設定を保存できませんでした"); }
+  }
+  /* 祝日名（表示オフなら空）。表示だけに使い、予定データには入れない */
+  function holidayOf(date) {
+    return settings.showHolidays ? K.holidayName(date) : "";
+  }
 
   function load(key, fallback) {
     try {
@@ -396,7 +450,7 @@
     if (el) el.textContent = statusMsg;
   }
 
-  /* ---------- 予定の行（文字色は種類の色で統一、編集ボタンのみ） ---------- */
+  /* ---------- 予定の行（文字色は種類の色で統一。編集＋削除ボタン。v0.7） ---------- */
   function occHtml(occ) {
     var ev = occ.event, date = occ.date;
     var color = K.colorFor(ev);
@@ -419,11 +473,15 @@
       "</div>" +
       '<button type="button" class="edit-btn" style="color:' + color +
       ";border-color:" + color + '" data-action="edit" data-id="' + esc(ev.id) + '">編集</button>' +
+      '<button type="button" class="delete-btn" data-action="delete-card" data-id="' +
+      esc(ev.id) + '">削除</button>' +
       "</div>";
   }
   function daySection(date) {
     var occs = K.occurrencesFor(events, date, date);
+    var holiday = holidayOf(date);
     var html = '<div class="day-head">' + dateLabel(date) +
+      (holiday ? '<span class="holiday-label">' + esc(holiday) + "</span>" : "") +
       (date === today ? '<span class="today-mark">今日</span>' : "") + "</div>";
     if (!occs.length) html += '<div class="empty-note">予定はありません</div>';
     occs.forEach(function (occ) { html += occHtml(occ); });
@@ -453,7 +511,11 @@
     return html;
   }
   function renderToday() {
-    var html = navRowHtml("day-prev", "前日", dateLabel(dayCursor), "day-next", "翌日",
+    var holiday = holidayOf(dayCursor);
+    var html = navRowHtml("day-prev", "前日",
+      dateLabel(dayCursor) +
+        (holiday ? '<span class="holiday-label">' + esc(holiday) + "</span>" : ""),
+      "day-next", "翌日",
       dayCursor !== today ? "day-today" : "", "今日に戻る");
     if (!events.length) return html + emptyStateHtml();
     var list = dayCursor === today ? K.notices(events, today, []) : [];
@@ -466,7 +528,9 @@
           '<span style="color:' + color + ';font-weight:700">' +
           (icon ? icon + " " : "") + esc(n.event.title) + "</span>" +
           '<span class="when" style="color:' + color + '">' + dateLabel(n.date) + "・" +
-          esc(K.remainingLabel(n.date, today) || "") + "</span></div>";
+          esc(K.remainingLabel(n.date, today) || "") + "</span>" +
+          '<button type="button" class="delete-btn" data-action="delete-card" data-id="' +
+          esc(n.event.id) + '">削除</button></div>';
       });
       html += "</section>";
     }
@@ -513,16 +577,48 @@
       var dots = K.dotsFor(byDate[date] || [], 5).map(function (color) {
         return '<span class="dot" style="background:' + color + '"></span>';
       }).join("");
+      var holiday = holidayOf(date);
       html += '<button type="button" class="' + cls + '" data-action="day" data-date="' + date + '">' +
-        '<span class="dnum">' + p.d + "</span>" +
+        '<span class="dnum' + (holiday ? " holiday" : "") + '">' + p.d + "</span>" +
+        (holiday ? '<span class="holiday-name">' + esc(holiday) + "</span>" : "") +
         '<span class="dots">' + dots + "</span></button>";
     }
     html += "</div>";
     html += events.length ? daySection(selectedDate) : emptyStateHtml();
     return html;
   }
+  /* 検索結果（v0.7）：繰り返しも1件。タップで編集、削除ボタン付き */
+  function searchResultsHtml() {
+    if (!searchQuery.trim()) return "";
+    var hits = K.searchEvents(events, searchQuery);
+    if (!hits.length) return '<div class="empty-note">見つかりませんでした</div>';
+    return hits.map(function (ev) {
+      var color = K.colorFor(ev);
+      var icon = K.iconFor(ev);
+      return '<div class="occ" style="color:' + color + '" data-action="edit" data-id="' +
+        esc(ev.id) + '">' +
+        '<div class="occ-main"><div class="occ-line">' +
+        '<span class="occ-time">' + dateLabel(ev.date) +
+        (ev.time ? " " + ev.time : "") + "</span>" +
+        '<span class="occ-title">' + (icon ? icon + " " : "") + esc(ev.title) + "</span>" +
+        (K.hasNotify(ev) ? '<span class="bell" style="color:' + color + '" title="通知あり">🔔</span>' : "") +
+        '<span class="occ-kind">' + esc(K.kindLabel(ev)) + "</span></div>" +
+        (ev.note ? '<div class="occ-note">' + esc(ev.note) + "</div>" : "") +
+        "</div>" +
+        '<button type="button" class="edit-btn" style="color:' + color +
+        ";border-color:" + color + '" data-action="edit" data-id="' + esc(ev.id) + '">編集</button>' +
+        '<button type="button" class="delete-btn" data-action="delete-card" data-id="' +
+        esc(ev.id) + '">削除</button>' +
+        "</div>";
+    }).join("");
+  }
   function renderData() {
-    return '<section class="card"><h2>使い方</h2>' +
+    return '<section class="card"><h2>検索</h2>' +
+      '<input type="text" id="search-input" placeholder="予定名・メモで探す" value="' +
+      esc(searchQuery) + '" />' +
+      '<div class="search-results" id="search-results">' + searchResultsHtml() + "</div>" +
+      "</section>" +
+      '<section class="card"><h2>使い方</h2>' +
       '<ol class="howto">' +
       "<li>自分のクマに作らせた予定ファイル（.ics）を「読み込む」</li>" +
       "<li>月・今日・週で見る</li>" +
@@ -538,6 +634,9 @@
       '<button type="button" class="btn" data-action="sample">見本の予定を入れて試す</button>' +
       '<span class="sub">まず見え方を試したい人向け</span>' +
       "</div>" +
+      '<label class="setting-row">' +
+      '<input type="checkbox" id="holiday-toggle"' +
+      (settings.showHolidays ? " checked" : "") + " />祝日を表示する</label>" +
       '<div class="status-line" id="status">' + esc(statusMsg) + "</div>" +
       "</section>";
   }
@@ -622,12 +721,16 @@
     }
     save(); closeForm(); render();
   }
-  function deleteCurrent() {
-    if (!editingId) return;
-    var ev = events.filter(function (e) { return e.id === editingId; })[0];
-    if (!confirm("「" + (ev ? ev.title : "") + "」を本当に消しますか？")) return;
-    events = K.deleteEvent(events, editingId);
-    save(); closeForm(); render();
+  /* 削除はカード側と編集画面の両方から（v0.7でカード側に追加、両方残す） */
+  function deleteById(id) {
+    if (!id) return;
+    var ev = events.filter(function (e) { return e.id === id; })[0];
+    if (!ev) return;
+    if (!confirm("「" + ev.title + "」を本当に消しますか？")) return;
+    events = K.deleteEvent(events, id);
+    save();
+    if (editingId === id) closeForm();
+    render();
     toast("削除しました");
   }
 
@@ -699,7 +802,8 @@
     else if (action === "color") { formColor = btn.dataset.color; renderColorChoices(); }
     else if (action === "save") saveForm();
     else if (action === "cancel") closeForm();
-    else if (action === "delete") deleteCurrent();
+    else if (action === "delete") deleteById(editingId);
+    else if (action === "delete-card") deleteById(btn.dataset.id);
     else if (action === "export") exportICS();
     else if (action === "import") document.getElementById("import-file").click();
     else if (action === "sample") addSamples();
@@ -720,6 +824,19 @@
     else if (action === "week-today") { weekCursor = today; render(); }
   });
   document.getElementById("f-notify").addEventListener("change", syncNotifyTimeVisibility);
+  /* 検索欄と祝日チェックは再描画で作り直されるため委譲で受ける（v0.7） */
+  document.addEventListener("input", function (e) {
+    if (e.target.id !== "search-input") return;
+    searchQuery = e.target.value;
+    var box = document.getElementById("search-results");
+    if (box) box.innerHTML = searchResultsHtml();
+  });
+  document.addEventListener("change", function (e) {
+    if (e.target.id !== "holiday-toggle") return;
+    settings.showHolidays = !!e.target.checked;
+    saveSettings();
+    toast(settings.showHolidays ? "祝日を表示します" : "祝日を隠しました");
+  });
   document.getElementById("import-file").addEventListener("change", function (e) {
     if (e.target.files && e.target.files[0]) importFile(e.target.files[0]);
     e.target.value = "";

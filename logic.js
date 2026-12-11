@@ -1,5 +1,5 @@
 /*
- * くま暦 v0.6 ロジック（純粋関数）
+ * くま暦 v0.7 ロジック（純粋関数）
  * ブラウザ（window.KumaKoyomi）と Node（module.exports）の両方で読める。
  * 日付はすべて "YYYY-MM-DD" 文字列、時刻は "HH:MM" 文字列で扱う（タイムゾーン事故を避けるため）。
  */
@@ -362,7 +362,7 @@
     var lines = [
       "BEGIN:VCALENDAR",
       "VERSION:2.0",
-      "PRODID:-//hiro//kumakoyomi v0.6//JA",
+      "PRODID:-//hiro//kumakoyomi v0.7//JA",
       "CALSCALE:GREGORIAN",
       "BEGIN:VTIMEZONE",
       "TZID:Asia/Tokyo",
@@ -583,6 +583,96 @@
     return (events || []).filter(function (ev) { return ev.id !== id; });
   }
 
+  /* ---------- 日本の祝日（v0.7） ----------
+   * 祝日は表示だけに使う（予定データにも .ics にも入れない）。
+   * 春分・秋分は1980〜2099年向けの近似式で計算する。
+   * 振替休日：祝日が日曜なら、次の「祝日でない日」。
+   * 国民の休日：前後が祝日に挟まれた平日（土日は除く）。 */
+  function nthMonday(y, m, n) {
+    var first = fmtDate(y, m, 1);
+    var offset = (8 - weekday(first)) % 7; /* 1日→最初の月曜までの日数 */
+    return fmtDate(y, m, 1 + offset + (n - 1) * 7);
+  }
+  function equinoxDay(y, autumn) {
+    var base = autumn ? 23.2488 : 20.8431;
+    return Math.floor(base + 0.242194 * (y - 1980) - Math.floor((y - 1980) / 4));
+  }
+  var holidayCache = {};
+  /* その年の祝日 { "YYYY-MM-DD": 名前 }（振替・国民の休日を含む） */
+  function holidaysOfYear(y) {
+    if (holidayCache[y]) return holidayCache[y];
+    var map = {};
+    function add(m, d, name) { map[fmtDate(y, m, d)] = name; }
+    add(1, 1, "元日");
+    map[nthMonday(y, 1, 2)] = "成人の日";
+    add(2, 11, "建国記念の日");
+    add(2, 23, "天皇誕生日");
+    add(3, equinoxDay(y, false), "春分の日");
+    add(4, 29, "昭和の日");
+    add(5, 3, "憲法記念日");
+    add(5, 4, "みどりの日");
+    add(5, 5, "こどもの日");
+    map[nthMonday(y, 7, 3)] = "海の日";
+    add(8, 11, "山の日");
+    map[nthMonday(y, 9, 3)] = "敬老の日";
+    add(9, equinoxDay(y, true), "秋分の日");
+    map[nthMonday(y, 10, 2)] = "スポーツの日";
+    add(11, 3, "文化の日");
+    add(11, 23, "勤労感謝の日");
+    /* 国民の休日（前後が祝日の平日） */
+    var base = Object.keys(map);
+    base.forEach(function (date) {
+      var mid = addDays(date, 1);
+      if (parseDate(mid).y !== y || map[mid]) return;
+      var wd = weekday(mid);
+      if (wd === 0 || wd === 6) return;
+      if (map[addDays(mid, 1)]) map[mid] = "国民の休日";
+    });
+    /* 振替休日（日曜の祝日→次の祝日でない日。国民の休日も飛ばす） */
+    base.forEach(function (date) {
+      if (weekday(date) !== 0) return;
+      var next = addDays(date, 1);
+      while (map[next]) next = addDays(next, 1);
+      if (parseDate(next).y === y) map[next] = "振替休日";
+    });
+    holidayCache[y] = map;
+    return map;
+  }
+  /* 日付の祝日名。祝日でなければ "" */
+  function holidayName(date) {
+    var p = parseDate(date);
+    if (!p) return "";
+    return holidaysOfYear(p.y)[date] || "";
+  }
+
+  /* ---------- 検索（v0.7） ---------- */
+  /* 種類の表示名（検索結果用）。期限・不定期・最終は種類、他は繰り返し */
+  function kindLabel(ev) {
+    if (ev.kind === "deadline") return "⏳ 期限";
+    if (ev.kind === "irregular") return "🔀 不定期";
+    if (ev.kind === "final") return "🎬 最終";
+    return { daily: "🔁 毎日", weekly: "📅 毎週", monthly: "🗓 毎月",
+             yearly: "🗓 毎年" }[ev.repeat] || "単発";
+  }
+  /*
+   * 予定名・メモの部分一致検索（英字は大文字小文字を区別しない）。
+   * 繰り返し予定も1件として、日付→時刻（終日が先）→タイトル順に返す。
+   * 検索語が空（空白だけ含む）なら空配列。
+   */
+  function searchEvents(events, query) {
+    var q = String(query == null ? "" : query).trim().toLowerCase();
+    if (!q) return [];
+    return (events || []).filter(function (ev) {
+      return String(ev.title || "").toLowerCase().indexOf(q) >= 0 ||
+        String(ev.note || "").toLowerCase().indexOf(q) >= 0;
+    }).slice().sort(function (a, b) {
+      if (a.date !== b.date) return a.date < b.date ? -1 : 1;
+      var ta = a.time || "", tb = b.time || "";
+      if (ta !== tb) return ta < tb ? -1 : 1;
+      return a.title < b.title ? -1 : 1;
+    });
+  }
+
   var api = {
     ICONS: ICONS,
     parseDate: parseDate, daysInMonth: daysInMonth, fmtDate: fmtDate,
@@ -597,7 +687,9 @@
     buildICS: buildICS, parseICS: parseICS, foldLine: foldLine, utf8Len: utf8Len,
     notifyFor: notifyFor, alarmDaysFor: alarmDaysFor, hasNotify: hasNotify,
     notifyTimeFor: notifyTimeFor, alarmTimeFor: alarmTimeFor,
-    triggerBefore: triggerBefore, deleteEvent: deleteEvent
+    triggerBefore: triggerBefore, deleteEvent: deleteEvent,
+    holidaysOfYear: holidaysOfYear, holidayName: holidayName,
+    kindLabel: kindLabel, searchEvents: searchEvents
   };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   global.KumaKoyomi = api;
