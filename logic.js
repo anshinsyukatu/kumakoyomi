@@ -1,5 +1,5 @@
 /*
- * くま暦 v0.16 ロジック（純粋関数）
+ * くま暦 v0.17 ロジック（純粋関数）
  * ブラウザ（window.KumaKoyomi）と Node（module.exports）の両方で読める。
  * 日付はすべて "YYYY-MM-DD" 文字列、時刻は "HH:MM" 文字列で扱う（タイムゾーン事故を避けるため）。
  */
@@ -436,7 +436,7 @@
     var lines = [
       "BEGIN:VCALENDAR",
       "VERSION:2.0",
-      "PRODID:-//hiro//kumakoyomi v0.16//JA",
+      "PRODID:-//hiro//kumakoyomi v0.17//JA",
       "CALSCALE:GREGORIAN",
       "BEGIN:VTIMEZONE",
       "TZID:Asia/Tokyo",
@@ -839,8 +839,9 @@
 
   /* ---------- バージョンの履歴（v0.9、使い方タブに表示） ----------
      利用者向けの言葉で、新しい順。版を上げたら先頭に1件足し、VERSION も合わせる。 */
-  var VERSION = "v0.16";
+  var VERSION = "v0.17";
   var VERSION_HISTORY = [
+    { version: "v0.17", text: "週タブで前週／翌週へ移動した時、画面の一番上に戻るようにした。" },
     { version: "v0.16", text: "予定がない時の案内を、使い方タブへの誘導に整理した。" },
     { version: "v0.15", text: "ヘッダーと使い方の注意書きを3行表示にした。" },
     { version: "v0.14", text: "月表示で予定名が長いと画面が横長になる不具合を修正。選択した日の予定名と丸を白くして読みやすくした。" },
