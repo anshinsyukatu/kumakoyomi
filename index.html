@@ -10,7 +10,7 @@
 <meta name="theme-color" content="#f0dcbc" />
 <title>くま暦</title>
 <style>
-  /* くま暦 v0.8
+  /* くま暦 v0.9
      配色は家族ルック：背景は白、カードは「くまカラー」#f0dcbc、文字 #3a352d、アクセント #8c4a12。
      種類ごとの文字色（logic.js KIND_COLORS）：毎日#8C4A12／毎週#1256A0／毎月#1B6B3A／
      不定期#6A1B9A／期限#B71C1C／最終#AD1457。全色、白地とくまカラー地の両方で4.5:1以上。
@@ -37,10 +37,10 @@
   .ver{color:#6B6151;font-size:12px;white-space:nowrap}
 
   /* タブ */
-  nav.tabs{display:flex;gap:6px;margin:8px 0 0}
+  nav.tabs{display:flex;gap:5px;margin:8px 0 0}
   nav.tabs button{
     flex:1;border:1.6px solid #C9B98F;background:#FFFFFF;color:#3A352D;
-    border-radius:999px;padding:6px 4px;font-weight:700;font-size:15px;
+    border-radius:999px;padding:6px 2px;font-weight:700;font-size:14.5px;white-space:nowrap;
   }
   nav.tabs button.active{background:#3A352D;color:#FFFFFF;border-color:#3A352D}
 
@@ -54,6 +54,15 @@
   .card .sub{color:#6B6151;font-size:12.5px}
   .howto{margin:0 0 8px;padding-left:1.4em;font-size:13.5px;color:#3A352D}
   .howto li{margin:2px 0}
+  /* 使い方タブ（v0.9）：見出し付きの短い説明＋バージョンの履歴 */
+  .howto-sec{margin-top:10px}
+  .howto-sec:first-of-type{margin-top:2px}
+  .howto-sec h3{font-size:13.5px;margin:0 0 2px;color:#8C4A12}
+  .howto-sec p{margin:0;font-size:13.5px;color:#3A352D}
+  .history{margin:0;padding:0;list-style:none}
+  .history li{display:flex;gap:8px;padding:5px 0;font-size:13px;color:#3A352D}
+  .history li + li{border-top:1px solid #DECFA6}
+  .history .hv{flex:0 0 auto;font-weight:800;color:#8C4A12;min-width:2.6em}
   .sample-box{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px}
 
   /* お知らせ */
@@ -230,6 +239,10 @@
     .card h2{color:#3A352D}
     .card .sub{color:#6B6151}
     .howto{color:#3A352D}
+    .howto-sec h3{color:#8C4A12}
+    .howto-sec p{color:#3A352D}
+    .history li{color:#3A352D;border-color:#DECFA6}
+    .history .hv{color:#8C4A12}
     .notice-card{background:#FFF6DE;color:#3A352D;border-color:#8C4A12}
     .notice-card h2{color:#8C4A12}
     .notice-row .stage{background:#8C4A12;color:#FFFFFF}
@@ -274,7 +287,7 @@
   <header class="top">
     <h1>くま暦<span class="bear-c" role="img" aria-label="くまま"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6.8" cy="5.4" r="2.7" fill="currentColor"/><circle cx="17.2" cy="5.4" r="2.7" fill="currentColor"/><path d="M12 20.8c-4.3 0-7-2.6-7-6.2C5 10.7 8.1 7.5 12 7.5s7 3.2 7 7.1c0 3.6-2.7 6.2-7 6.2Z" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linejoin="round"/><circle cx="9.4" cy="13.3" r="1.1" fill="currentColor"/><circle cx="14.6" cy="13.3" r="1.1" fill="currentColor"/><path d="M10.1 16.2c.6.5 1.2.8 1.9.8s1.3-.3 1.9-.8" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/></svg></span></h1>
     <p class="tagline">Museの予定だけのカレンダー<br />データは端末の中だけ・無登録・無料</p>
-    <span class="ver">v0.8</span>
+    <span class="ver">v0.9</span>
   </header>
 
   <nav class="tabs" id="tabs">
@@ -282,6 +295,7 @@
     <button type="button" data-action="tab" data-view="today">今日</button>
     <button type="button" data-action="tab" data-view="week">週</button>
     <button type="button" data-action="tab" data-view="data">データ</button>
+    <button type="button" data-action="tab" data-view="howto">使い方</button>
   </nav>
 
   <main id="main"></main>
@@ -508,7 +522,7 @@
   }
   function emptyStateHtml() {
     return '<section class="card"><h2>まだ予定がありません</h2>' +
-      '<p class="sub">使い方は「データ」タブにあります。入れるのは自分が動く予定だけ。' +
+      '<p class="sub">使い方は「使い方」タブにあります。入れるのは自分が動く予定だけ。' +
       '届くだけの連絡は入れません。</p>' +
       '<div class="btn-row">' +
       '<button type="button" class="btn primary" data-action="sample">見本の予定を入れて試す</button>' +
@@ -632,20 +646,54 @@
         "</div>";
     }).join("");
   }
+  /* 使い方タブ（v0.9）：上半分が使い方、下半分がバージョンの履歴。
+     履歴は logic.js の VERSION_HISTORY（新しい順）をそのまま出す */
+  function renderHowto() {
+    var secs = [
+      ["はじめに",
+       "入れるのは、自分が動く予定だけ。届くだけの連絡は入れません。" +
+       "予定はこの端末の中だけに保存され、送信も登録もありません。"],
+      ["見本の予定を入れて試す",
+       "まず見え方を試したい人は、「データ」タブの「見本の予定を入れて試す」から。" +
+       "見本はあとで削除できます。"],
+      [".icsの読み込み・書き出し",
+       "自分のクマに作らせた予定ファイル（.ics）は、「データ」タブから読み込みます。" +
+       "書き出した.icsは、iPhoneなどのカレンダーに入れられます。"],
+      ["見る・探す",
+       "月・今日・週のタブで見ます。今日と週は前後の移動もできます。" +
+       "予定を探す時は「データ」タブの検索で、予定名やメモから見つけられます。"],
+      ["期限ありとお知らせ",
+       "⏳期限ありと🎬最終の予定には「あと○日」が付き、14日前から今日画面の上にお知らせが出ます。"],
+      ["通知",
+       "予定ごとに「なし／あり／自動」を選べます。「あり」の時は通知の時刻も選べます。" +
+       "自動は、⏳期限あり・🎬最終が14日前から、📅毎週が前日19時に知らせます。" +
+       "カードの🔔ボタンでもオンオフを切り替えられます。" +
+       "実際に鳴らすのは、.icsを入れた先のカレンダーアプリです。"],
+      ["色",
+       "文字の色は種類で決まります。予定ごとに、編集画面で好きな色に変えることもできます。"],
+      ["祝日",
+       "祝日は月カレンダーなどに表示されます。いらない時は「データ」タブで表示をオフにできます。"],
+      ["編集・削除",
+       "予定カードの右側に「編集」「削除」「🔔」が並んでいます。" +
+       "削除は「本当に消しますか？」の確認が出てから消えます。"]
+    ];
+    var html = '<section class="card"><h2>使い方</h2>' + secs.map(function (sec) {
+      return '<div class="howto-sec"><h3>' + esc(sec[0]) + "</h3><p>" + esc(sec[1]) + "</p></div>";
+    }).join("") + "</section>";
+    html += '<section class="card"><h2>バージョンの履歴</h2><ul class="history">' +
+      K.VERSION_HISTORY.map(function (h) {
+        return '<li><span class="hv">' + esc(h.version) + "</span><span>" + esc(h.text) + "</span></li>";
+      }).join("") + "</ul></section>";
+    return html;
+  }
   function renderData() {
     return '<section class="card"><h2>検索</h2>' +
       '<input type="text" id="search-input" placeholder="予定名・メモで探す" value="' +
       esc(searchQuery) + '" />' +
       '<div class="search-results" id="search-results">' + searchResultsHtml() + "</div>" +
       "</section>" +
-      '<section class="card"><h2>使い方</h2>' +
-      '<ol class="howto">' +
-      "<li>自分のクマに作らせた予定ファイル（.ics）を「読み込む」</li>" +
-      "<li>月・今日・週で見る</li>" +
-      "<li>期限ありの予定が近づくと、今日画面の上にお知らせが出る</li>" +
-      "</ol>" +
-      '<p class="sub">予定はこの端末の中だけに保存されます。送信も登録もありません。' +
-      '書き出した.icsは、iPhoneなどのカレンダーに入れられます。通知あり／なしも反映されます。</p>' +
+      '<section class="card"><h2>予定ファイル（.ics）</h2>' +
+      '<p class="sub">書き出した.icsは、iPhoneなどのカレンダーに入れられます。通知あり／なしも反映されます。</p>' +
       '<div class="btn-row">' +
       '<button type="button" class="btn primary" data-action="import">.ics 読み込み</button>' +
       '<button type="button" class="btn" data-action="export">.ics 書き出し</button>' +
@@ -664,9 +712,10 @@
     today = K.todayStr();
     var tabs = document.querySelectorAll("#tabs button");
     tabs.forEach(function (b) { b.classList.toggle("active", b.dataset.view === view); });
-    document.getElementById("add-btn").hidden = view === "data";
+    document.getElementById("add-btn").hidden = view === "data" || view === "howto";
     var main = document.getElementById("main");
     if (view === "data") main.innerHTML = renderData();
+    else if (view === "howto") main.innerHTML = renderHowto();
     else if (view === "month") main.innerHTML = renderMonth();
     else if (view === "today") main.innerHTML = renderToday();
     else main.innerHTML = renderWeek();

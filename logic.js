@@ -1,5 +1,5 @@
 /*
- * くま暦 v0.8 ロジック（純粋関数）
+ * くま暦 v0.9 ロジック（純粋関数）
  * ブラウザ（window.KumaKoyomi）と Node（module.exports）の両方で読める。
  * 日付はすべて "YYYY-MM-DD" 文字列、時刻は "HH:MM" 文字列で扱う（タイムゾーン事故を避けるため）。
  */
@@ -371,7 +371,7 @@
     var lines = [
       "BEGIN:VCALENDAR",
       "VERSION:2.0",
-      "PRODID:-//hiro//kumakoyomi v0.8//JA",
+      "PRODID:-//hiro//kumakoyomi v0.9//JA",
       "CALSCALE:GREGORIAN",
       "BEGIN:VTIMEZONE",
       "TZID:Asia/Tokyo",
@@ -682,7 +682,23 @@
     });
   }
 
+  /* ---------- バージョンの履歴（v0.9、使い方タブに表示） ----------
+     利用者向けの言葉で、新しい順。版を上げたら先頭に1件足し、VERSION も合わせる。 */
+  var VERSION = "v0.9";
+  var VERSION_HISTORY = [
+    { version: "v0.9", text: "「使い方」タブを追加。使い方とバージョンの履歴をここに集めた。" },
+    { version: "v0.8", text: "予定カードの右に編集・削除・通知を縦に並べた。カードの🔔で通知のオンオフを切り替えられるように。「期限」は「期限あり」に。" },
+    { version: "v0.7", text: "予定カードにも削除ボタンを追加。祝日の表示／非表示と、予定の検索を追加。" },
+    { version: "v0.6", text: "今日・週にも前後の移動を追加。通知が「あり」の時は、通知の時刻を選べるように。" },
+    { version: "v0.5", text: "予定ごとに文字の色を選べるように。アイコンがカレンダーをめくるクマに。" },
+    { version: "v0.4", text: "通知の選択肢の順番を「なし／あり／自動」に。" },
+    { version: "v0.3", text: "予定ごとに通知あり／なしを選べるように（.ics書き出しに反映）。" },
+    { version: "v0.2", text: "月を最初に表示し、種類ごとに色分け。タブを月・今日・週・データに整理。" },
+    { version: "v0.1", text: "最初の試作。月・今日・週の表示、予定の追加・編集・削除、.icsの読み込み・書き出し。" }
+  ];
+
   var api = {
+    VERSION: VERSION, VERSION_HISTORY: VERSION_HISTORY,
     ICONS: ICONS,
     parseDate: parseDate, daysInMonth: daysInMonth, fmtDate: fmtDate,
     addDays: addDays, shiftDate: shiftDate, weekDates: weekDates,
