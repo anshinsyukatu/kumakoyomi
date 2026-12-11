@@ -10,7 +10,7 @@
 <meta name="theme-color" content="#f0dcbc" />
 <title>くま暦</title>
 <style>
-  /* くま暦 v0.18
+  /* くま暦 v0.19
      配色は家族ルック：背景は白、カードは「くまカラー」#f0dcbc、文字 #3a352d、アクセント #8c4a12。
      種類ごとの文字色（logic.js KIND_COLORS）：毎日#8C4A12／毎週#1256A0／毎月#1B6B3A／
      不定期#6A1B9A／期限#B71C1C／最終#AD1457。全色、白地とくまカラー地の両方で4.5:1以上。
@@ -344,7 +344,7 @@
   <header class="top">
     <h1>くま暦<span class="bear-c" role="img" aria-label="くまま"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6.8" cy="5.4" r="2.7" fill="currentColor"/><circle cx="17.2" cy="5.4" r="2.7" fill="currentColor"/><path d="M12 20.8c-4.3 0-7-2.6-7-6.2C5 10.7 8.1 7.5 12 7.5s7 3.2 7 7.1c0 3.6-2.7 6.2-7 6.2Z" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linejoin="round"/><circle cx="9.4" cy="13.3" r="1.1" fill="currentColor"/><circle cx="14.6" cy="13.3" r="1.1" fill="currentColor"/><path d="M10.1 16.2c.6.5 1.2.8 1.9.8s1.3-.3 1.9-.8" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/></svg></span></h1>
     <p class="tagline">このアプリは無料です。<br />有料記事の購入者向けです。<br />URLの転載・再配布はご遠慮ください</p>
-    <span class="ver">v0.18</span>
+    <span class="ver">v0.19</span>
   </header>
 
   <nav class="tabs" id="tabs">
@@ -819,7 +819,8 @@
        "iPhoneの純正カレンダーに入れる時は、書き出した.icsをメールに添付して" +
        "自分宛てに送り、メールアプリで添付ファイルを開くと追加できます" +
        "（ファイルアプリで開いても追加できません）。" +
-       "通知を実際に鳴らすのは、入れた先の純正カレンダー側です。"],
+       "通知を実際に鳴らすのは、入れた先の純正カレンダー側です。" +
+       "予定を入れ替えたい時は、「データ」タブの「予定を全部消す」で古い予定を全部消してから読み込めます（済みの記録も一緒に消えます）。"],
       ["見る・探す",
        "月・今日・週のタブで見ます。今日と週は前後の移動もできます。" +
        "月カレンダーには、その日の最初の予定名が小さく出ます。" +
@@ -892,6 +893,10 @@
       ">標準</option>" +
       '<option value="large"' + (settings.fontSize === "large" ? " selected" : "") +
       ">大きめ</option></select></div>" +
+      (events.length
+        ? '<div class="delete-row"><button type="button" class="btn danger" ' +
+          'data-action="delete-all-events">予定を全部消す（' + events.length + "件）</button></div>"
+        : "") +
       '<div class="status-line" id="status">' + esc(statusMsg) + "</div>" +
       "</section>";
   }
@@ -1028,6 +1033,21 @@
     toast("削除しました");
   }
 
+  /* 予定を全部消す（v0.19）：新しい.icsを読み込む前に古い予定をまとめて消すため。
+     済みチェックの記録も一緒に消す。 */
+  function deleteAllEvents() {
+    if (!events.length) return;
+    if (!confirm("予定を全部消しますか？この操作は戻せません。")) return;
+    events = [];
+    doneList = [];
+    save(); saveDone();
+    closeForm();
+    searchQuery = "";
+    statusMsg = "予定を全部消しました。";
+    render();
+    toast("予定を全部消しました");
+  }
+
   /* カードの🔔ボタンで通知オンオフを切り替える（v0.8）。
      実効状態が通知ありなら 'off'、なしなら 'on' にして保存し、表示を更新する */
   function toggleNotify(id) {
@@ -1136,6 +1156,7 @@
       toast(K.isDone(doneList, btn.dataset.id, btn.dataset.occ)
         ? "済みにしました" : "済みを取り消しました");
     }
+    else if (action === "delete-all-events") deleteAllEvents();
     else if (action === "export") exportICS();
     else if (action === "import") document.getElementById("import-file").click();
     else if (action === "month-prev" || action === "month-next") {
