@@ -1,5 +1,5 @@
 /*
- * くま暦 v0.1 ロジック（純粋関数）
+ * くま暦 v0.2 ロジック（純粋関数）
  * ブラウザ（window.KumaKoyomi）と Node（module.exports）の両方で読める。
  * 日付はすべて "YYYY-MM-DD" 文字列、時刻は "HH:MM" 文字列で扱う（タイムゾーン事故を避けるため）。
  */
@@ -54,6 +54,38 @@
     if (ev.kind === "final") return ICONS.final;
     /* auto: 繰り返しから決める。繰り返しなしはアイコンなし */
     return ICONS[ev.repeat] || "";
+  }
+
+  /* ---------- 種類と色（v0.2） ----------
+   * 文字の色で内容が分かるよう、6種にそれぞれ色を割り当てる。
+   * 全色、白地 #FFFFFF とくまカラー地 #F0DCBC の両方でコントラスト4.5:1以上
+   * （計算確認済み。最弱は monthly #1B6B3A on #F0DCBC = 4.88:1）。
+   * 毎年は毎月と同じ 🗓・同じ色。単発auto（アイコンなし）は通常の文字色。 */
+  var KIND_COLORS = {
+    daily: "#8C4A12",     /* 🔁 毎日：茶 */
+    weekly: "#1256A0",    /* 📅 毎週：青 */
+    monthly: "#1B6B3A",   /* 🗓 毎月・毎年：緑 */
+    irregular: "#6A1B9A", /* 🔀 不定期：紫 */
+    deadline: "#B71C1C",  /* ⏳ 期限：赤 */
+    final: "#AD1457",     /* 🎬 最終：桃 */
+    none: "#3A352D"       /* 単発：通常色 */
+  };
+  function kindKeyFor(ev) {
+    if (ev.kind === "deadline") return "deadline";
+    if (ev.kind === "irregular") return "irregular";
+    if (ev.kind === "final") return "final";
+    if (ev.repeat === "daily") return "daily";
+    if (ev.repeat === "weekly") return "weekly";
+    if (ev.repeat === "monthly" || ev.repeat === "yearly") return "monthly";
+    return "none";
+  }
+  function colorFor(ev) { return KIND_COLORS[kindKeyFor(ev)]; }
+  /* 月カレンダーの丸：その日の発生分の色を最大5つまで（6件以上は5つで止める） */
+  function dotsFor(occurrences, max) {
+    var limit = max == null ? 5 : max;
+    return (occurrences || []).slice(0, limit).map(function (occ) {
+      return colorFor(occ.event);
+    });
   }
 
   /* ---------- 繰り返し展開 ---------- */
@@ -264,7 +296,7 @@
     var lines = [
       "BEGIN:VCALENDAR",
       "VERSION:2.0",
-      "PRODID:-//hiro//kumakoyomi v0.1//JA",
+      "PRODID:-//hiro//kumakoyomi v0.2//JA",
       "CALSCALE:GREGORIAN",
       "BEGIN:VTIMEZONE",
       "TZID:Asia/Tokyo",
@@ -408,7 +440,9 @@
     ICONS: ICONS,
     parseDate: parseDate, daysInMonth: daysInMonth, fmtDate: fmtDate,
     addDays: addDays, diffDays: diffDays, weekday: weekday, todayStr: todayStr,
-    iconFor: iconFor, expandEvent: expandEvent, occurrencesFor: occurrencesFor,
+    iconFor: iconFor, KIND_COLORS: KIND_COLORS, kindKeyFor: kindKeyFor,
+    colorFor: colorFor, dotsFor: dotsFor,
+    expandEvent: expandEvent, occurrencesFor: occurrencesFor,
     remainingLabel: remainingLabel, noticeStage: noticeStage,
     doneKey: doneKey, notices: notices, sampleEvents: sampleEvents,
     buildICS: buildICS, parseICS: parseICS, foldLine: foldLine, utf8Len: utf8Len

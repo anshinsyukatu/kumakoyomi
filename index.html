@@ -10,91 +10,88 @@
 <meta name="theme-color" content="#f0dcbc" />
 <title>くま暦</title>
 <style>
-  /* くま暦 v0.1
+  /* くま暦 v0.2
      配色は家族ルック：背景は白、カードは「くまカラー」#f0dcbc、文字 #3a352d、アクセント #8c4a12。
+     種類ごとの文字色（logic.js KIND_COLORS）：毎日#8C4A12／毎週#1256A0／毎月#1B6B3A／
+     不定期#6A1B9A／期限#B71C1C／最終#AD1457。全色、白地とくまカラー地の両方で4.5:1以上。
      ダークモード対策（恒常ルール）：自分の背景を持つ要素は背景色と文字色を固定値でセット指定し、
-     prefers-color-scheme: dark でも同じ値を再指定して反転させない。
-     全ペアのコントラストは計算で 4.5:1 以上を確認済み（最弱は #6b6151 on #f0dcbc = 4.54:1）。 */
+     prefers-color-scheme: dark でも同じ値を再指定して反転させない。 */
   *{box-sizing:border-box}
   html,body{margin:0;padding:0}
   body{
     background:#FFFFFF;color:#3A352D;
     font-family:"Hiragino Kaku Gothic ProN","Hiragino Sans","Noto Sans JP",system-ui,-apple-system,sans-serif;
-    line-height:1.55;-webkit-font-smoothing:antialiased;
+    line-height:1.5;-webkit-font-smoothing:antialiased;
   }
   button{font:inherit;cursor:pointer}
   input,select,textarea{font:inherit}
-  .wrap{max-width:720px;margin:0 auto;padding:10px 12px 30px}
+  .wrap{max-width:720px;margin:0 auto;padding:6px 10px 76px}
 
-  /* ヘッダー */
-  header.top{display:flex;align-items:center;gap:8px;padding:6px 2px 2px}
-  header.top h1{font-size:26px;margin:0;letter-spacing:.02em;display:flex;align-items:center;color:#3A352D}
-  .bear-c{position:relative;flex:0 0 auto;width:31px;height:31px;margin-left:4px;border:2.6px solid #8C4A12;border-radius:50%;background:#FFFDF8;color:#8C4A12;display:inline-grid;place-items:center}
-  .bear-c svg{width:22px;height:22px;display:block}
+  /* ヘッダー（1行：名前＋説明2行＋バージョン） */
+  header.top{display:flex;align-items:center;gap:8px;padding:2px}
+  header.top h1{font-size:22px;margin:0;letter-spacing:.02em;display:flex;align-items:center;color:#3A352D;white-space:nowrap}
+  .bear-c{position:relative;flex:0 0 auto;width:28px;height:28px;margin-left:4px;border:2.4px solid #8C4A12;border-radius:50%;background:#FFFDF8;color:#8C4A12;display:inline-grid;place-items:center}
+  .bear-c svg{width:20px;height:20px;display:block}
   .bear-c::after{content:"©";position:absolute;right:-7px;bottom:-6px;font-size:9px;line-height:1;font-weight:700;color:#3A352D;background:#f0dcbc;border:1px solid #b39b6d;border-radius:999px;padding:1px 3px}
-  .ver{margin-left:auto;color:#6B6151;font-size:12px}
-  .tagline{color:#6B6151;font-size:12.5px;margin:2px 2px 0}
+  .tagline{flex:1;color:#6B6151;font-size:11px;line-height:1.35;margin:0}
+  .ver{color:#6B6151;font-size:12px;white-space:nowrap}
 
   /* タブ */
-  nav.tabs{display:flex;gap:6px;margin:12px 0 4px}
+  nav.tabs{display:flex;gap:6px;margin:8px 0 0}
   nav.tabs button{
     flex:1;border:1.6px solid #C9B98F;background:#FFFFFF;color:#3A352D;
-    border-radius:999px;padding:8px 4px;font-weight:700;font-size:15px;
+    border-radius:999px;padding:6px 4px;font-weight:700;font-size:15px;
   }
   nav.tabs button.active{background:#3A352D;color:#FFFFFF;border-color:#3A352D}
 
   /* カード（くまカラー固定） */
   .card{
     background:#F0DCBC;color:#3A352D;border:1px solid #DECFA6;
-    border-radius:14px;padding:14px;margin-top:12px;
+    border-radius:14px;padding:12px;margin-top:10px;
     box-shadow:0 3px 10px rgba(120,95,55,.10);
   }
-  .card h2{font-size:15px;margin:0 0 8px;color:#3A352D}
+  .card h2{font-size:15px;margin:0 0 6px;color:#3A352D}
   .card .sub{color:#6B6151;font-size:12.5px}
+  .howto{margin:0 0 8px;padding-left:1.4em;font-size:13.5px;color:#3A352D}
+  .howto li{margin:2px 0}
+  .sample-box{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px}
 
   /* お知らせ */
   .notice-card{
     background:#FFF6DE;color:#3A352D;border:1.6px solid #8C4A12;
-    border-radius:14px;padding:12px 14px;margin-top:12px;
+    border-radius:14px;padding:8px 12px;margin-top:8px;
   }
-  .notice-card h2{font-size:15px;margin:0 0 6px;color:#8C4A12}
-  .notice-row{display:flex;gap:8px;align-items:baseline;padding:3px 0;color:#3A352D}
+  .notice-card h2{font-size:14px;margin:0 0 4px;color:#8C4A12}
+  .notice-row{display:flex;gap:8px;align-items:baseline;padding:2px 0;font-size:14px}
   .notice-row .stage{
     background:#8C4A12;color:#FFFFFF;border-radius:999px;
     font-size:11.5px;font-weight:700;padding:1px 8px;white-space:nowrap;
   }
-  .notice-row .when{margin-left:auto;color:#6B6151;font-size:12.5px;white-space:nowrap}
+  .notice-row .when{margin-left:auto;font-size:12.5px;white-space:nowrap}
 
-  .day-head{font-size:16px;font-weight:800;color:#3A352D;margin:16px 2px 6px}
+  .day-head{font-size:15px;font-weight:800;color:#3A352D;margin:12px 2px 4px}
   .day-head .today-mark{
     background:#8C4A12;color:#FFFFFF;border-radius:999px;
     font-size:11.5px;font-weight:700;padding:1px 8px;margin-left:6px;vertical-align:2px;
   }
-  .empty-note{color:#6B6151;font-size:13px;padding:6px 4px}
+  .empty-note{color:#6B6151;font-size:13px;padding:2px 4px}
 
-  /* 予定の行 */
+  /* 予定の行（文字色は種類の色で統一。色はインライン指定） */
   .occ{
-    background:#FFFFFF;color:#3A352D;border:1px solid #DECFA6;border-radius:12px;
-    padding:10px 12px;margin-top:8px;display:flex;gap:10px;align-items:flex-start;
+    background:#FFFFFF;border:1px solid #DECFA6;border-radius:12px;
+    padding:7px 10px;margin-top:6px;display:flex;gap:10px;align-items:center;
   }
-  .occ.done{opacity:.55}
-  .occ.done .occ-title{text-decoration:line-through}
-  .done-btn{
-    flex:0 0 auto;width:30px;height:30px;border-radius:50%;
-    border:2px solid #C9B98F;background:#FFFFFF;color:#8C4A12;
-    font-size:16px;font-weight:800;line-height:1;padding:0;margin-top:1px;
-  }
-  .occ.done .done-btn{background:#F0DCBC;color:#3A352D;border-color:#B39B6D}
   .occ-main{flex:1;min-width:0}
-  .occ-title{font-weight:800;font-size:15.5px;color:#3A352D;word-break:break-word}
-  .occ-meta{font-size:12.5px;color:#6B6151;margin-top:1px}
+  .occ-line{display:flex;gap:7px;align-items:baseline;flex-wrap:wrap}
+  .occ-time{font-weight:800;font-size:14px;white-space:nowrap}
+  .occ-title{font-weight:800;font-size:15px;word-break:break-word}
   .remain{
-    background:#F0DCBC;color:#5D4A1F;border:1px solid #B39B6D;border-radius:999px;
-    font-size:11.5px;font-weight:700;padding:0 8px;margin-left:6px;white-space:nowrap;
+    background:#F0DCBC;border:1px solid;border-radius:999px;
+    font-size:11.5px;font-weight:700;padding:0 8px;white-space:nowrap;
   }
-  .occ-note{font-size:12.5px;color:#6B6151;margin-top:2px;white-space:pre-wrap;word-break:break-word}
+  .occ-note{font-size:12.5px;margin-top:1px;white-space:pre-wrap;word-break:break-word}
   .edit-btn{
-    flex:0 0 auto;border:1.4px solid #C9B98F;background:#FFFFFF;color:#3A352D;
+    flex:0 0 auto;border:1.4px solid;background:#FFFFFF;
     border-radius:999px;padding:3px 12px;font-size:12.5px;font-weight:700;
   }
 
@@ -105,7 +102,7 @@
   }
   .btn.primary{background:#8C4A12;color:#FFFFFF;border-color:#8C4A12}
   .btn.danger{background:#FFFFFF;color:#B71C1C;border-color:#B71C1C}
-  .btn.big{width:100%;padding:12px;font-size:16px;margin-top:14px}
+  .btn.big{width:100%;padding:9px;font-size:15px;margin-top:10px}
   .btn-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
   .btn-row .btn{flex:1;white-space:nowrap}
 
@@ -126,31 +123,43 @@
   .form-hint{font-size:12px;color:#6B6151;margin-top:3px}
 
   /* 月ビュー */
-  .month-nav{display:flex;align-items:center;gap:8px;margin-top:14px}
-  .month-nav .month-label{flex:1;text-align:center;font-size:17px;font-weight:800;color:#3A352D}
+  .month-nav{display:flex;align-items:center;gap:8px;margin-top:8px}
+  .month-nav .month-label{flex:1;text-align:center;font-size:16px;font-weight:800;color:#3A352D}
   .month-nav button{
     border:1.6px solid #C9B98F;background:#FFFFFF;color:#3A352D;
-    border-radius:999px;padding:5px 16px;font-weight:700;font-size:14px;
+    border-radius:999px;padding:3px 12px;font-weight:700;font-size:13px;
   }
-  .cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:10px}
-  .cal-dow{text-align:center;font-size:12px;font-weight:700;color:#6B6151;padding:2px 0}
+  .legend{display:flex;flex-wrap:wrap;gap:2px 10px;margin:6px 2px 0;font-size:12px;font-weight:700}
+  .cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;margin-top:5px}
+  .cal-dow{text-align:center;font-size:11px;font-weight:700;color:#6B6151;padding:1px 0}
   .cal-dow.sun{color:#B71C1C}
-  .cal-dow.sat{color:#1565C0}
+  .cal-dow.sat{color:#1256A0}
   .cal-cell{
-    background:#FFFFFF;color:#3A352D;border:1px solid #E7DCC4;border-radius:10px;
-    min-height:52px;padding:4px 2px;text-align:center;font-size:14px;
+    background:#FFFFFF;color:#3A352D;border:1px solid #E7DCC4;border-radius:9px;
+    min-height:42px;padding:2px 4px;text-align:left;font-size:13.5px;
+    display:flex;flex-direction:column;align-items:flex-start;
   }
+  .cal-cell .dnum{line-height:1.15}
   .cal-cell.other{color:#6B6151;background:#FAF6EC}
   .cal-cell.today{background:#F0DCBC;color:#3A352D;border-color:#B39B6D;font-weight:800}
   .cal-cell.selected{background:#8C4A12;color:#FFFFFF;border-color:#8C4A12;font-weight:800}
-  .cal-cell .dots{font-size:10px;line-height:1.2;color:#8C4A12;min-height:12px}
-  .cal-cell.selected .dots{color:#FFFFFF}
+  .cal-cell .dots{display:flex;gap:2px;margin-top:2px;min-height:8px}
+  .cal-cell .dot{width:8px;height:8px;border-radius:50%;flex:0 0 auto}
+  .cal-cell.selected .dot{border:1px solid #FFFFFF}
 
   .status-line{color:#6B6151;font-size:13px;margin-top:8px;min-height:1.4em}
-  footer.foot{margin-top:22px;color:#6B6151;font-size:12px;text-align:center;line-height:1.7}
+  footer.foot{margin-top:14px;color:#6B6151;font-size:12px;text-align:center}
+
+  /* 更新ボタン（右下固定） */
+  .update-btn{
+    position:fixed;right:14px;bottom:calc(14px + env(safe-area-inset-bottom));
+    width:56px;height:56px;border-radius:50%;border:none;z-index:60;
+    background:#8C4A12;color:#FFFFFF;font-size:14px;font-weight:800;
+    box-shadow:0 4px 14px rgba(120,95,55,.35);
+  }
 
   .toast{
-    position:fixed;left:50%;bottom:22px;transform:translateX(-50%) translateY(20px);
+    position:fixed;left:50%;bottom:84px;transform:translateX(-50%) translateY(20px);
     background:#3A352D;color:#FFFFFF;padding:9px 18px;border-radius:999px;font-size:14px;
     opacity:0;pointer-events:none;transition:opacity .25s,transform .25s;z-index:50;
     box-shadow:0 6px 18px rgba(0,0,0,.25);max-width:88vw;text-align:center;
@@ -163,25 +172,21 @@
     header.top h1{color:#3A352D}
     .bear-c{background:#FFFDF8;color:#8C4A12;border-color:#8C4A12}
     .bear-c::after{color:#3A352D;background:#f0dcbc;border-color:#b39b6d}
-    .ver,.tagline,.empty-note,.occ-meta,.occ-note,.form-grid label,.form-hint,.status-line,footer.foot{color:#6B6151}
+    .tagline,.ver,.empty-note,.form-grid label,.form-hint,.status-line,footer.foot{color:#6B6151}
     nav.tabs button{background:#FFFFFF;color:#3A352D;border-color:#C9B98F}
     nav.tabs button.active{background:#3A352D;color:#FFFFFF;border-color:#3A352D}
     .card{background:#F0DCBC;color:#3A352D;border-color:#DECFA6}
     .card h2{color:#3A352D}
     .card .sub{color:#6B6151}
+    .howto{color:#3A352D}
     .notice-card{background:#FFF6DE;color:#3A352D;border-color:#8C4A12}
     .notice-card h2{color:#8C4A12}
-    .notice-row{color:#3A352D}
     .notice-row .stage{background:#8C4A12;color:#FFFFFF}
-    .notice-row .when{color:#6B6151}
     .day-head{color:#3A352D}
     .day-head .today-mark{background:#8C4A12;color:#FFFFFF}
-    .occ{background:#FFFFFF;color:#3A352D;border-color:#DECFA6}
-    .occ-title{color:#3A352D}
-    .done-btn{background:#FFFFFF;color:#8C4A12;border-color:#C9B98F}
-    .occ.done .done-btn{background:#F0DCBC;color:#3A352D;border-color:#B39B6D}
-    .remain{background:#F0DCBC;color:#5D4A1F;border-color:#B39B6D}
-    .edit-btn{background:#FFFFFF;color:#3A352D;border-color:#C9B98F}
+    .occ{background:#FFFFFF;border-color:#DECFA6}
+    .remain{background:#F0DCBC}
+    .edit-btn{background:#FFFFFF}
     .btn{background:#FFFFFF;color:#3A352D;border-color:#C9B98F}
     .btn.primary{background:#8C4A12;color:#FFFFFF;border-color:#8C4A12}
     .btn.danger{background:#FFFFFF;color:#B71C1C;border-color:#B71C1C}
@@ -192,13 +197,13 @@
     .month-nav button{background:#FFFFFF;color:#3A352D;border-color:#C9B98F}
     .cal-dow{color:#6B6151}
     .cal-dow.sun{color:#B71C1C}
-    .cal-dow.sat{color:#1565C0}
+    .cal-dow.sat{color:#1256A0}
     .cal-cell{background:#FFFFFF;color:#3A352D;border-color:#E7DCC4}
     .cal-cell.other{color:#6B6151;background:#FAF6EC}
     .cal-cell.today{background:#F0DCBC;color:#3A352D;border-color:#B39B6D}
     .cal-cell.selected{background:#8C4A12;color:#FFFFFF;border-color:#8C4A12}
-    .cal-cell .dots{color:#8C4A12}
-    .cal-cell.selected .dots{color:#FFFFFF}
+    .cal-cell.selected .dot{border-color:#FFFFFF}
+    .update-btn{background:#8C4A12;color:#FFFFFF}
     .toast{background:#3A352D;color:#FFFFFF}
   }
 </style>
@@ -207,19 +212,20 @@
 <div class="wrap">
   <header class="top">
     <h1>くま暦<span class="bear-c" role="img" aria-label="くまま"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6.8" cy="5.4" r="2.7" fill="currentColor"/><circle cx="17.2" cy="5.4" r="2.7" fill="currentColor"/><path d="M12 20.8c-4.3 0-7-2.6-7-6.2C5 10.7 8.1 7.5 12 7.5s7 3.2 7 7.1c0 3.6-2.7 6.2-7 6.2Z" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linejoin="round"/><circle cx="9.4" cy="13.3" r="1.1" fill="currentColor"/><circle cx="14.6" cy="13.3" r="1.1" fill="currentColor"/><path d="M10.1 16.2c.6.5 1.2.8 1.9.8s1.3-.3 1.9-.8" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/></svg></span></h1>
-    <span class="ver">v0.1</span>
+    <p class="tagline">Museの予定だけのカレンダー<br />データは端末の中だけ・無登録・無料</p>
+    <span class="ver">v0.2</span>
   </header>
-  <p class="tagline">Museの予定だけを入れる暦。自分が動く予定だけ、届くだけの連絡は入れない。</p>
 
   <nav class="tabs" id="tabs">
-    <button type="button" data-action="tab" data-view="today">今日</button>
-    <button type="button" data-action="tab" data-view="week">今週</button>
     <button type="button" data-action="tab" data-view="month">月</button>
+    <button type="button" data-action="tab" data-view="today">今日</button>
+    <button type="button" data-action="tab" data-view="week">週</button>
+    <button type="button" data-action="tab" data-view="data">データ</button>
   </nav>
 
   <main id="main"></main>
 
-  <button type="button" class="btn primary big" data-action="add">＋ 予定を追加</button>
+  <button type="button" class="btn primary big" id="add-btn" data-action="add">＋ 予定を追加</button>
 
   <section class="card" id="form-card" hidden>
     <h2 id="form-title">予定を追加</h2>
@@ -253,12 +259,12 @@
       <div class="full">
         <label for="f-kind">種類</label>
         <select id="f-kind">
-          <option value="auto">自動（繰り返しでアイコンが決まる）</option>
+          <option value="auto">自動（繰り返しでアイコンと色が決まる）</option>
           <option value="deadline">⏳ 期限</option>
           <option value="irregular">🔀 不定期</option>
           <option value="final">🎬 最終</option>
         </select>
-        <div class="form-hint">⏳期限と🎬最終は「あと○日」が付き、14日前からお知らせ欄に出ます。</div>
+        <div class="form-hint">⏳期限と🎬最終は「あと○日」が付き、14日前から今日画面のお知らせに出ます。</div>
       </div>
       <div class="full">
         <label for="f-note">メモ（任意）</label>
@@ -272,23 +278,10 @@
     </div>
   </section>
 
-  <section class="card">
-    <h2>データ</h2>
-    <p class="sub">予定はこの端末の中だけに保存されます。送信も登録もありません。.icsで書き出して、iPhoneなどのカレンダーに入れられます。</p>
-    <div class="btn-row">
-      <button type="button" class="btn" data-action="export">.ics 書き出し</button>
-      <button type="button" class="btn" data-action="import">.ics 読み込み</button>
-      <button type="button" class="btn" data-action="sample" id="sample-btn">サンプルを入れる</button>
-    </div>
-    <input type="file" id="import-file" accept=".ics,text/calendar" hidden />
-    <div class="status-line" id="status"></div>
-  </section>
-
-  <footer class="foot">
-    くま暦 v0.1<br />
-    © 2026 hiro
-  </footer>
+  <footer class="foot">© 2026 hiro</footer>
 </div>
+<input type="file" id="import-file" accept=".ics,text/calendar" hidden />
+<button type="button" class="update-btn" data-action="update" aria-label="更新">更新</button>
 <div class="toast" id="toast"></div>
 <script src="logic.js"></script>
 <script>
@@ -296,16 +289,19 @@
   "use strict";
   var K = window.KumaKoyomi;
   var EV_KEY = "kumakoyomi.events.v1";
-  var DONE_KEY = "kumakoyomi.done.v1";
   var DOW = ["日", "月", "火", "水", "木", "金", "土"];
+  var LEGEND = [
+    ["daily", "🔁 毎日"], ["weekly", "📅 毎週"], ["monthly", "🗓 毎月"],
+    ["irregular", "🔀 不定期"], ["deadline", "⏳ 期限"], ["final", "🎬 最終"]
+  ];
 
   var events = load(EV_KEY, []);
-  var doneList = load(DONE_KEY, []);
-  var view = "today";
+  var view = "month";
   var today = K.todayStr();
   var monthCursor = { y: +today.slice(0, 4), m: +today.slice(5, 7) };
   var selectedDate = today;
   var editingId = null;
+  var statusMsg = "";
 
   function load(key, fallback) {
     try {
@@ -317,7 +313,6 @@
   function save() {
     try {
       localStorage.setItem(EV_KEY, JSON.stringify(events));
-      localStorage.setItem(DONE_KEY, JSON.stringify(doneList));
     } catch (e) { toast("保存できませんでした"); }
   }
   var idCounter = 0;
@@ -331,7 +326,6 @@
       .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
       .replace(/"/g, "&quot;");
   }
-  function isDone(evId, date) { return doneList.indexOf(K.doneKey(evId, date)) >= 0; }
   function dateLabel(date) {
     var p = K.parseDate(date);
     return p.m + "月" + p.d + "日（" + DOW[K.weekday(date)] + "）";
@@ -344,71 +338,77 @@
     clearTimeout(toastTimer);
     toastTimer = setTimeout(function () { el.classList.remove("show"); }, 2600);
   }
-  function setStatus(msg) { document.getElementById("status").textContent = msg || ""; }
+  function setStatus(msg) {
+    statusMsg = msg || "";
+    var el = document.getElementById("status");
+    if (el) el.textContent = statusMsg;
+  }
 
-  /* ---------- 予定の行 ---------- */
-  function occHtml(occ, showDone) {
+  /* ---------- 予定の行（文字色は種類の色で統一、編集ボタンのみ） ---------- */
+  function occHtml(occ) {
     var ev = occ.event, date = occ.date;
-    var done = isDone(ev.id, date);
+    var color = K.colorFor(ev);
     var icon = K.iconFor(ev);
-    var meta = ev.time ? ev.time : "終日";
     var remain = "";
     if (ev.kind === "deadline" || ev.kind === "final") {
       var label = K.remainingLabel(date, today);
-      if (label) remain = '<span class="remain">' + esc(label) + "</span>";
+      if (label) {
+        remain = '<span class="remain" style="color:' + color +
+          ";border-color:" + color + '">' + esc(label) + "</span>";
+      }
     }
-    var html = '<div class="occ' + (done ? " done" : "") + '">';
-    if (showDone) {
-      html += '<button type="button" class="done-btn" data-action="done" data-id="' +
-        esc(ev.id) + '" data-date="' + date + '" aria-label="完了切替">' +
-        (done ? "✓" : "") + "</button>";
-    }
-    html += '<div class="occ-main">' +
-      '<div class="occ-title">' + (icon ? icon + " " : "") + esc(ev.title) + remain + "</div>" +
-      '<div class="occ-meta">' + meta + "</div>" +
+    return '<div class="occ" style="color:' + color + '">' +
+      '<div class="occ-main"><div class="occ-line">' +
+      '<span class="occ-time">' + (ev.time ? ev.time : "終日") + "</span>" +
+      '<span class="occ-title">' + (icon ? icon + " " : "") + esc(ev.title) + "</span>" +
+      remain + "</div>" +
       (ev.note ? '<div class="occ-note">' + esc(ev.note) + "</div>" : "") +
       "</div>" +
-      '<button type="button" class="edit-btn" data-action="edit" data-id="' + esc(ev.id) + '">編集</button>' +
+      '<button type="button" class="edit-btn" style="color:' + color +
+      ";border-color:" + color + '" data-action="edit" data-id="' + esc(ev.id) + '">編集</button>' +
       "</div>";
-    return html;
   }
-  function daySection(date, showDone) {
+  function daySection(date) {
     var occs = K.occurrencesFor(events, date, date);
     var html = '<div class="day-head">' + dateLabel(date) +
       (date === today ? '<span class="today-mark">今日</span>' : "") + "</div>";
     if (!occs.length) html += '<div class="empty-note">予定はありません</div>';
-    occs.forEach(function (occ) { html += occHtml(occ, showDone); });
+    occs.forEach(function (occ) { html += occHtml(occ); });
     return html;
   }
   function emptyStateHtml() {
     return '<section class="card"><h2>まだ予定がありません</h2>' +
-      '<p class="sub">「＋ 予定を追加」から入れるか、まずはサンプルで触ってみてください。' +
-      '入れるのは自分が動く予定だけ。届くだけの連絡は入れません。</p>' +
-      '<div class="btn-row"><button type="button" class="btn primary" data-action="sample">サンプルを入れる</button></div>' +
-      "</section>";
+      '<p class="sub">使い方は「データ」タブにあります。入れるのは自分が動く予定だけ。' +
+      '届くだけの連絡は入れません。</p>' +
+      '<div class="btn-row">' +
+      '<button type="button" class="btn primary" data-action="sample">見本の予定を入れて試す</button>' +
+      '<button type="button" class="btn" data-action="tab" data-view="data">データタブへ</button>' +
+      "</div></section>";
   }
 
   /* ---------- ビュー ---------- */
   function renderToday() {
     var html = "";
-    var list = K.notices(events, today, doneList);
+    var list = K.notices(events, today, []);
     if (list.length) {
       html += '<section class="notice-card"><h2>お知らせ</h2>';
       list.forEach(function (n) {
+        var color = K.colorFor(n.event);
         var icon = K.iconFor(n.event);
         html += '<div class="notice-row"><span class="stage">' + esc(n.stage) + "</span>" +
-          "<span>" + (icon ? icon + " " : "") + esc(n.event.title) + "</span>" +
-          '<span class="when">' + dateLabel(n.date) + "・" +
+          '<span style="color:' + color + ';font-weight:700">' +
+          (icon ? icon + " " : "") + esc(n.event.title) + "</span>" +
+          '<span class="when" style="color:' + color + '">' + dateLabel(n.date) + "・" +
           esc(K.remainingLabel(n.date, today) || "") + "</span></div>";
       });
       html += "</section>";
     }
-    html += daySection(today, true);
+    html += daySection(today);
     return html;
   }
   function renderWeek() {
     var html = "";
-    for (var i = 0; i < 7; i++) html += daySection(K.addDays(today, i), true);
+    for (var i = 0; i < 7; i++) html += daySection(K.addDays(today, i));
     return html;
   }
   function renderMonth() {
@@ -416,14 +416,17 @@
     var first = K.fmtDate(y, m, 1);
     var gridStart = K.addDays(first, -K.weekday(first));
     var gridEnd = K.addDays(gridStart, 41);
-    var counts = {};
+    var byDate = {};
     K.occurrencesFor(events, gridStart, gridEnd).forEach(function (occ) {
-      counts[occ.date] = (counts[occ.date] || 0) + 1;
+      (byDate[occ.date] = byDate[occ.date] || []).push(occ);
     });
     var html = '<div class="month-nav">' +
       '<button type="button" data-action="month-prev">← 前月</button>' +
       '<div class="month-label">' + y + "年" + m + "月</div>" +
       '<button type="button" data-action="month-next">翌月 →</button></div>';
+    html += '<div class="legend">' + LEGEND.map(function (item) {
+      return '<span style="color:' + K.KIND_COLORS[item[0]] + '">' + item[1] + "</span>";
+    }).join("") + "</div>";
     html += '<div class="cal-grid">';
     DOW.forEach(function (d, i) {
       html += '<div class="cal-dow' + (i === 0 ? " sun" : i === 6 ? " sat" : "") + '">' + d + "</div>";
@@ -435,27 +438,48 @@
       if (p.m !== m) cls += " other";
       if (date === today) cls += " today";
       if (date === selectedDate) cls += " selected";
-      var dots = counts[date] ? "●".repeat(Math.min(counts[date], 3)) : "";
+      var dots = K.dotsFor(byDate[date] || [], 5).map(function (color) {
+        return '<span class="dot" style="background:' + color + '"></span>';
+      }).join("");
       html += '<button type="button" class="' + cls + '" data-action="day" data-date="' + date + '">' +
-        p.d + '<div class="dots">' + dots + "</div></button>";
+        '<span class="dnum">' + p.d + "</span>" +
+        '<span class="dots">' + dots + "</span></button>";
     }
     html += "</div>";
-    html += daySection(selectedDate, false);
+    html += events.length ? daySection(selectedDate) : emptyStateHtml();
     return html;
+  }
+  function renderData() {
+    return '<section class="card"><h2>使い方</h2>' +
+      '<ol class="howto">' +
+      "<li>自分のクマに作らせた予定ファイル（.ics）を「読み込む」</li>" +
+      "<li>月・今日・週で見る</li>" +
+      "<li>期限が近づくと、今日画面の上にお知らせが出る</li>" +
+      "</ol>" +
+      '<p class="sub">予定はこの端末の中だけに保存されます。送信も登録もありません。' +
+      '書き出した.icsは、iPhoneなどのカレンダーに入れられます。</p>' +
+      '<div class="btn-row">' +
+      '<button type="button" class="btn primary" data-action="import">.ics 読み込み</button>' +
+      '<button type="button" class="btn" data-action="export">.ics 書き出し</button>' +
+      "</div>" +
+      '<div class="sample-box">' +
+      '<button type="button" class="btn" data-action="sample">見本の予定を入れて試す</button>' +
+      '<span class="sub">まず見え方を試したい人向け</span>' +
+      "</div>" +
+      '<div class="status-line" id="status">' + esc(statusMsg) + "</div>" +
+      "</section>";
   }
   function render() {
     today = K.todayStr();
     var tabs = document.querySelectorAll("#tabs button");
     tabs.forEach(function (b) { b.classList.toggle("active", b.dataset.view === view); });
+    document.getElementById("add-btn").hidden = view === "data";
     var main = document.getElementById("main");
-    if (!events.length && view !== "month") {
-      main.innerHTML = emptyStateHtml() +
-        (view === "today" ? daySection(today, true) : "");
-    } else if (view === "today") main.innerHTML = renderToday();
-    else if (view === "week") main.innerHTML = renderWeek();
-    else main.innerHTML = renderMonth();
-    var sampleBtn = document.getElementById("sample-btn");
-    sampleBtn.classList.toggle("primary", events.length === 0);
+    if (view === "data") main.innerHTML = renderData();
+    else if (view === "month") main.innerHTML = renderMonth();
+    else if (!events.length) main.innerHTML = emptyStateHtml();
+    else if (view === "today") main.innerHTML = renderToday();
+    else main.innerHTML = renderWeek();
   }
 
   /* ---------- フォーム ---------- */
@@ -510,7 +534,6 @@
     var ev = events.filter(function (e) { return e.id === editingId; })[0];
     if (!confirm("「" + (ev ? ev.title : "") + "」を削除しますか？")) return;
     events = events.filter(function (e) { return e.id !== editingId; });
-    doneList = doneList.filter(function (k) { return k.indexOf(editingId + "@") !== 0; });
     save(); closeForm(); render();
     toast("削除しました");
   }
@@ -543,10 +566,29 @@
     reader.readAsText(file);
   }
   function addSamples() {
-    if (events.length && !confirm("サンプル5件を追加しますか？")) return;
+    if (events.length && !confirm("見本の予定5件を追加しますか？")) return;
     K.sampleEvents(today).forEach(function (ev) { ev.id = newId(); events.push(ev); });
     save(); render();
-    toast("サンプルを入れました");
+    toast("見本を入れました");
+  }
+
+  /* ---------- 更新（右下ボタン） ---------- */
+  function reloadPage() {
+    toast("更新しています…");
+    var reloaded = false;
+    function go() {
+      if (reloaded) return;
+      reloaded = true;
+      location.reload();
+    }
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.getRegistration()
+        .then(function (reg) { return reg ? reg.update() : null; })
+        .then(go, go);
+      setTimeout(go, 1200);
+    } else {
+      go();
+    }
   }
 
   /* ---------- 操作 ---------- */
@@ -555,12 +597,7 @@
     if (!btn) return;
     var action = btn.dataset.action;
     if (action === "tab") { view = btn.dataset.view; render(); }
-    else if (action === "done") {
-      var key = K.doneKey(btn.dataset.id, btn.dataset.date);
-      var i = doneList.indexOf(key);
-      if (i >= 0) doneList.splice(i, 1); else doneList.push(key);
-      save(); render();
-    }
+    else if (action === "update") reloadPage();
     else if (action === "add") openForm(null);
     else if (action === "edit") {
       var ev = events.filter(function (x) { return x.id === btn.dataset.id; })[0];
