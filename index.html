@@ -10,7 +10,7 @@
 <meta name="theme-color" content="#f0dcbc" />
 <title>くま暦</title>
 <style>
-  /* くま暦 v0.15
+  /* くま暦 v0.16
      配色は家族ルック：背景は白、カードは「くまカラー」#f0dcbc、文字 #3a352d、アクセント #8c4a12。
      種類ごとの文字色（logic.js KIND_COLORS）：毎日#8C4A12／毎週#1256A0／毎月#1B6B3A／
      不定期#6A1B9A／期限#B71C1C／最終#AD1457。全色、白地とくまカラー地の両方で4.5:1以上。
@@ -64,7 +64,6 @@
   .history li{display:flex;gap:8px;padding:5px 0;font-size:13px;color:#3A352D}
   .history li + li{border-top:1px solid #DECFA6}
   .history .hv{flex:0 0 auto;font-weight:800;color:#8C4A12;min-width:2.6em}
-  .sample-box{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px}
 
   /* お知らせ */
   .notice-card{
@@ -325,7 +324,7 @@
   <header class="top">
     <h1>くま暦<span class="bear-c" role="img" aria-label="くまま"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6.8" cy="5.4" r="2.7" fill="currentColor"/><circle cx="17.2" cy="5.4" r="2.7" fill="currentColor"/><path d="M12 20.8c-4.3 0-7-2.6-7-6.2C5 10.7 8.1 7.5 12 7.5s7 3.2 7 7.1c0 3.6-2.7 6.2-7 6.2Z" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linejoin="round"/><circle cx="9.4" cy="13.3" r="1.1" fill="currentColor"/><circle cx="14.6" cy="13.3" r="1.1" fill="currentColor"/><path d="M10.1 16.2c.6.5 1.2.8 1.9.8s1.3-.3 1.9-.8" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/></svg></span></h1>
     <p class="tagline">このアプリは無料です。<br />有料記事の購入者向けです。<br />URLの転載・再配布はご遠慮ください</p>
-    <span class="ver">v0.15</span>
+    <span class="ver">v0.16</span>
   </header>
 
   <nav class="tabs" id="tabs">
@@ -617,10 +616,10 @@
   }
   function emptyStateHtml() {
     return '<section class="card"><h2>まだ予定がありません</h2>' +
-      '<p class="sub">使い方は「使い方」タブにあります。入れるのは自分が動く予定だけ。' +
+      '<p class="sub">まずは「使い方」タブを見てください。入れるのは自分が動く予定だけ。' +
       '届くだけの連絡は入れません。</p>' +
       '<div class="btn-row">' +
-      '<button type="button" class="btn primary" data-action="sample">見本の予定を入れて試す</button>' +
+      '<button type="button" class="btn primary" data-action="tab" data-view="howto">使い方タブを見る</button>' +
       '<button type="button" class="btn" data-action="tab" data-view="data">データタブへ</button>' +
       "</div></section>";
   }
@@ -769,10 +768,6 @@
        "基本の流れは、自分のMuseに予定ファイル（.ics）を作ってもらい、" +
        "それをこのアプリに読み込むこと。手で予定を追加することもできます。" +
        "予定はこの端末の中だけに保存され、送信も登録もありません。無料で、広告もありません。"],
-      ["見本の予定を入れて試す",
-       "まず見え方を試したい人は、「データ」タブの「見本の予定を入れて試す」から。" +
-       "見本は「データ」タブの「見本の予定を全部消す」でまとめて消せます" +
-       "（自分で入れた予定は消えません）。"],
       [".icsの読み込み・書き出し",
        "自分のMuseに作らせた予定ファイル（.ics）は、「データ」タブから読み込みます。" +
        "くま暦の中で予定を見るだけなら、書き出しは要りません。" +
@@ -820,7 +815,6 @@
     return html;
   }
   function renderData() {
-    var sampleCount = K.countSampleEvents(events);
     return '<section class="card"><h2>検索</h2>' +
       '<input type="text" id="search-input" placeholder="予定名・メモで探す" value="' +
       esc(searchQuery) + '" />' +
@@ -831,14 +825,6 @@
       '<div class="btn-row">' +
       '<button type="button" class="btn primary" data-action="import">.ics 読み込み</button>' +
       '<button type="button" class="btn" data-action="export">.ics 書き出し</button>' +
-      "</div>" +
-      '<div class="sample-box">' +
-      '<button type="button" class="btn" data-action="sample">見本の予定を入れて試す</button>' +
-      '<span class="sub">まず見え方を試したい人向け</span>' +
-      (sampleCount
-        ? '<button type="button" class="btn danger" data-action="sample-delete">' +
-          "見本の予定を全部消す（" + sampleCount + "件）</button>"
-        : "") +
       "</div>" +
       '<label class="setting-row">' +
       '<input type="checkbox" id="holiday-toggle"' +
@@ -948,7 +934,7 @@
                  location: location, repeat: repeat,
                  repeatUntil: until || "", kind: kind, notify: notify,
                  notifyTime: notifyTime, color: formColor, note: note,
-                 exdates: repeat === "none" ? [] : formExdates, sample: false };
+                 exdates: repeat === "none" ? [] : formExdates };
     if (editingId) {
       events = events.map(function (ev) {
         return ev.id === editingId ? Object.assign({}, ev, data) : ev;
@@ -1039,21 +1025,6 @@
     reader.onerror = function () { toast("ファイルを読み込めませんでした"); };
     reader.readAsText(file);
   }
-  function addSamples() {
-    if (events.length && !confirm("見本の予定5件を追加しますか？")) return;
-    K.sampleEvents(today).forEach(function (ev) { ev.id = newId(); events.push(ev); });
-    save(); render();
-    toast("見本を入れました");
-  }
-  function deleteSamples() {
-    var n = K.countSampleEvents(events);
-    if (!n) return;
-    if (!confirm("見本の予定" + n + "件を全部消しますか？\n自分で入れた予定は消えません。")) return;
-    events = K.removeSampleEvents(events);
-    save(); render();
-    toast("見本を全部消しました");
-  }
-
   /* ---------- 更新（右下ボタン） ---------- */
   function reloadPage() {
     toast("更新しています…");
@@ -1111,8 +1082,6 @@
     else if (action === "notify-toggle") toggleNotify(btn.dataset.id);
     else if (action === "export") exportICS();
     else if (action === "import") document.getElementById("import-file").click();
-    else if (action === "sample") addSamples();
-    else if (action === "sample-delete") deleteSamples();
     else if (action === "month-prev" || action === "month-next") {
       var d = action === "month-prev" ? -1 : 1;
       var m = monthCursor.m + d, y = monthCursor.y;
