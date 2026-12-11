@@ -10,7 +10,7 @@
 <meta name="theme-color" content="#f0dcbc" />
 <title>くま暦</title>
 <style>
-  /* くま暦 v0.11
+  /* くま暦 v0.12
      配色は家族ルック：背景は白、カードは「くまカラー」#f0dcbc、文字 #3a352d、アクセント #8c4a12。
      種類ごとの文字色（logic.js KIND_COLORS）：毎日#8C4A12／毎週#1256A0／毎月#1B6B3A／
      不定期#6A1B9A／期限#B71C1C／最終#AD1457。全色、白地とくまカラー地の両方で4.5:1以上。
@@ -27,13 +27,13 @@
   input,select,textarea{font:inherit}
   .wrap{max-width:720px;margin:0 auto;padding:6px 10px 76px}
 
-  /* ヘッダー（1行：名前＋注意書き2行＋バージョン。v0.11で説明文から注意書きに差し替え） */
+  /* ヘッダー（1行：名前＋注意書き2行＋バージョン。v0.11で説明文から注意書きに差し替え、v0.12で注意書きを赤太字に） */
   header.top{display:flex;align-items:center;gap:8px;padding:2px}
   header.top h1{font-size:22px;margin:0;letter-spacing:.02em;display:flex;align-items:center;color:#3A352D;white-space:nowrap}
   .bear-c{position:relative;flex:0 0 auto;width:28px;height:28px;margin-left:4px;border:2.4px solid #8C4A12;border-radius:50%;background:#FFFDF8;color:#8C4A12;display:inline-grid;place-items:center}
   .bear-c svg{width:20px;height:20px;display:block}
   .bear-c::after{content:"©";position:absolute;right:-7px;bottom:-6px;font-size:9px;line-height:1;font-weight:700;color:#3A352D;background:#f0dcbc;border:1px solid #b39b6d;border-radius:999px;padding:1px 3px}
-  .tagline{flex:1;color:#6B6151;font-size:11px;line-height:1.35;margin:0}
+  .tagline{flex:1;color:#B71C1C;font-weight:700;font-size:11px;line-height:1.35;margin:0}
   .ver{color:#6B6151;font-size:12px;white-space:nowrap}
 
   /* タブ */
@@ -52,6 +52,7 @@
   }
   .card h2{font-size:15px;margin:0 0 6px;color:#3A352D}
   .card .sub{color:#6B6151;font-size:12.5px}
+  .card .caution{color:#B71C1C;font-weight:700}
   .howto{margin:0 0 8px;padding-left:1.4em;font-size:13.5px;color:#3A352D}
   .howto li{margin:2px 0}
   /* 使い方タブ（v0.9）：見出し付きの短い説明＋バージョンの履歴 */
@@ -240,6 +241,7 @@
     position:fixed;inset:0;background:rgba(58,53,45,.45);z-index:70;
     display:grid;place-items:center;padding:20px;
   }
+  .modal-back[hidden]{display:none}
   .modal-box{
     background:#FFFFFF;color:#3A352D;border:1.6px solid #C9B98F;border-radius:16px;
     padding:16px;max-width:340px;width:100%;
@@ -261,12 +263,14 @@
     header.top h1{color:#3A352D}
     .bear-c{background:#FFFDF8;color:#8C4A12;border-color:#8C4A12}
     .bear-c::after{color:#3A352D;background:#f0dcbc;border-color:#b39b6d}
-    .tagline,.ver,.empty-note,.form-grid label,.form-hint,.status-line,footer.foot{color:#6B6151}
+    .ver,.empty-note,.form-grid label,.form-hint,.status-line,footer.foot{color:#6B6151}
+    .tagline{color:#B71C1C}
     nav.tabs button{background:#FFFFFF;color:#3A352D;border-color:#C9B98F}
     nav.tabs button.active{background:#3A352D;color:#FFFFFF;border-color:#3A352D}
     .card{background:#F0DCBC;color:#3A352D;border-color:#DECFA6}
     .card h2{color:#3A352D}
     .card .sub{color:#6B6151}
+    .card .caution{color:#B71C1C}
     .howto{color:#3A352D}
     .howto-sec h3{color:#8C4A12}
     .howto-sec p{color:#3A352D}
@@ -320,7 +324,7 @@
   <header class="top">
     <h1>くま暦<span class="bear-c" role="img" aria-label="くまま"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6.8" cy="5.4" r="2.7" fill="currentColor"/><circle cx="17.2" cy="5.4" r="2.7" fill="currentColor"/><path d="M12 20.8c-4.3 0-7-2.6-7-6.2C5 10.7 8.1 7.5 12 7.5s7 3.2 7 7.1c0 3.6-2.7 6.2-7 6.2Z" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linejoin="round"/><circle cx="9.4" cy="13.3" r="1.1" fill="currentColor"/><circle cx="14.6" cy="13.3" r="1.1" fill="currentColor"/><path d="M10.1 16.2c.6.5 1.2.8 1.9.8s1.3-.3 1.9-.8" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/></svg></span></h1>
     <p class="tagline">このアプリは無料です。有料記事の購入者向けです。<br />URLの転載・再配布はご遠慮ください。</p>
-    <span class="ver">v0.11</span>
+    <span class="ver">v0.12</span>
   </header>
 
   <nav class="tabs" id="tabs">
@@ -800,7 +804,7 @@
         return '<li><span class="hv">' + esc(h.version) + "</span><span>" + esc(h.text) + "</span></li>";
       }).join("") + "</ul></section>";
     html += '<section class="card"><h2>お願い</h2>' +
-      '<p class="sub">このアプリ自体は無料で使えますが、公開先のURLは有料記事の中でお知らせしているものです。' +
+      '<p class="sub caution">このアプリ自体は無料で使えますが、公開先のURLは有料記事の中でお知らせしているものです。' +
       '記事を買っていない人へのURLの転載や、アプリの再配布はご遠慮ください。</p></section>';
     return html;
   }
