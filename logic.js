@@ -1,5 +1,5 @@
 /*
- * くま暦 v0.14 ロジック（純粋関数）
+ * くま暦 v0.15 ロジック（純粋関数）
  * ブラウザ（window.KumaKoyomi）と Node（module.exports）の両方で読める。
  * 日付はすべて "YYYY-MM-DD" 文字列、時刻は "HH:MM" 文字列で扱う（タイムゾーン事故を避けるため）。
  */
@@ -477,7 +477,7 @@
     var lines = [
       "BEGIN:VCALENDAR",
       "VERSION:2.0",
-      "PRODID:-//hiro//kumakoyomi v0.14//JA",
+      "PRODID:-//hiro//kumakoyomi v0.15//JA",
       "CALSCALE:GREGORIAN",
       "BEGIN:VTIMEZONE",
       "TZID:Asia/Tokyo",
@@ -880,8 +880,9 @@
 
   /* ---------- バージョンの履歴（v0.9、使い方タブに表示） ----------
      利用者向けの言葉で、新しい順。版を上げたら先頭に1件足し、VERSION も合わせる。 */
-  var VERSION = "v0.14";
+  var VERSION = "v0.15";
   var VERSION_HISTORY = [
+    { version: "v0.15", text: "ヘッダーと使い方の注意書きを3行表示にした。" },
     { version: "v0.14", text: "月表示で予定名が長いと画面が横長になる不具合を修正。選択した日の予定名と丸を白くして読みやすくした。" },
     { version: "v0.13", text: "使い方の「はじめに」を分かりやすく書き換え。見本の予定を全部消すボタンを追加。.icsをiPhoneのカレンダーに入れる手順（メール添付）を明記。" },
     { version: "v0.12", text: "転載・再配布の注意書きを赤い太字にして、目立つようにした。" },
