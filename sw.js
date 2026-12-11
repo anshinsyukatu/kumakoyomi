@@ -6,7 +6,7 @@
  */
 "use strict";
 
-var CACHE_VERSION = "v19";
+var CACHE_VERSION = "v20";
 var CACHE_NAME = "kumakoyomi-cache-" + CACHE_VERSION;
 
 var PRECACHE_URLS = [
