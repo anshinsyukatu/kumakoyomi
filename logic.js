@@ -1,0 +1,418 @@
+/*
+ * くま暦 v0.1 ロジック（純粋関数）
+ * ブラウザ（window.KumaKoyomi）と Node（module.exports）の両方で読める。
+ * 日付はすべて "YYYY-MM-DD" 文字列、時刻は "HH:MM" 文字列で扱う（タイムゾーン事故を避けるため）。
+ */
+(function (global) {
+  "use strict";
+
+  var ICONS = {
+    daily: "🔁", weekly: "📅", monthly: "🗓", yearly: "🗓",
+    deadline: "⏳", irregular: "🔀", final: "🎬"
+  };
+  var KNOWN_ICONS = ["🔁", "📅", "🗓", "⏳", "🔀", "🎬"];
+
+  /* ---------- 日付の基礎 ---------- */
+  function parseDate(s) {
+    if (typeof s !== "string") return null;
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
+    if (!m) return null;
+    var y = +m[1], mo = +m[2], d = +m[3];
+    if (mo < 1 || mo > 12 || d < 1 || d > daysInMonth(y, mo)) return null;
+    return { y: y, m: mo, d: d };
+  }
+  function daysInMonth(y, m) {
+    return [31, isLeap(y) ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][m - 1];
+  }
+  function isLeap(y) { return (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0; }
+  function pad2(n) { return (n < 10 ? "0" : "") + n; }
+  function fmtDate(y, m, d) { return y + "-" + pad2(m) + "-" + pad2(d); }
+  /* 日付文字列 → 通算日（1970-01-01=0）。UTC基準で計算し、ローカルTZに影響されない */
+  function toSerial(s) {
+    var p = parseDate(s);
+    return Math.round(Date.UTC(p.y, p.m - 1, p.d) / 86400000);
+  }
+  function fromSerial(n) {
+    var t = new Date(n * 86400000);
+    return fmtDate(t.getUTCFullYear(), t.getUTCMonth() + 1, t.getUTCDate());
+  }
+  function addDays(s, n) { return fromSerial(toSerial(s) + n); }
+  /* b - a の日数 */
+  function diffDays(a, b) { return toSerial(b) - toSerial(a); }
+  function weekday(s) { /* 0=日 */
+    return new Date(toSerial(s) * 86400000).getUTCDay();
+  }
+  function todayStr(now) {
+    var t = now || new Date();
+    return fmtDate(t.getFullYear(), t.getMonth() + 1, t.getDate());
+  }
+
+  /* ---------- アイコン ---------- */
+  function iconFor(ev) {
+    if (ev.kind === "deadline") return ICONS.deadline;
+    if (ev.kind === "irregular") return ICONS.irregular;
+    if (ev.kind === "final") return ICONS.final;
+    /* auto: 繰り返しから決める。繰り返しなしはアイコンなし */
+    return ICONS[ev.repeat] || "";
+  }
+
+  /* ---------- 繰り返し展開 ---------- */
+  /*
+   * ev の発生日を [rangeStart, rangeEnd]（両端含む）の中で列挙する。
+   * monthly は同日（31日開始で2月は28/29日に寄せる）、
+   * yearly は同月同日（2/29開始は平年2/28に寄せる）。
+   * repeatUntil があればその日まで（含む）。
+   */
+  function expandEvent(ev, rangeStart, rangeEnd) {
+    var out = [];
+    var start = parseDate(ev.date);
+    if (!start || !parseDate(rangeStart) || !parseDate(rangeEnd)) return out;
+    var end = rangeEnd;
+    if (ev.repeatUntil && parseDate(ev.repeatUntil) && ev.repeatUntil < end) end = ev.repeatUntil;
+    if (end < ev.date || end < rangeStart) return out;
+
+    var repeat = ev.repeat || "none";
+    if (repeat === "none") {
+      if (ev.date >= rangeStart && ev.date <= end) out.push(ev.date);
+      return out;
+    }
+    if (repeat === "daily" || repeat === "weekly") {
+      var step = repeat === "daily" ? 1 : 7;
+      var first = ev.date;
+      if (first < rangeStart) {
+        var skip = Math.ceil(diffDays(first, rangeStart) / step);
+        first = addDays(first, skip * step);
+      }
+      for (var d = first; d <= end; d = addDays(d, step)) out.push(d);
+      return out;
+    }
+    if (repeat === "monthly") {
+      var y = start.y, m = start.m;
+      /* 表示範囲の少し前から始められるよう、開始月から素直に進める（月数は高々数百） */
+      for (var i = 0; i < 1200; i++) {
+        var day = Math.min(start.d, daysInMonth(y, m));
+        var cur = fmtDate(y, m, day);
+        if (cur > end) break;
+        if (cur >= rangeStart) out.push(cur);
+        m++; if (m > 12) { m = 1; y++; }
+      }
+      return out;
+    }
+    if (repeat === "yearly") {
+      for (var yy = start.y; yy <= start.y + 200; yy++) {
+        var dday = Math.min(start.d, daysInMonth(yy, start.m));
+        var ccur = fmtDate(yy, start.m, dday);
+        if (ccur > end) break;
+        if (ccur >= rangeStart) out.push(ccur);
+      }
+      return out;
+    }
+    return out;
+  }
+
+  /* 範囲内の全発生分 [{event, date}] を日付→時刻（終日が先）順に */
+  function occurrencesFor(events, rangeStart, rangeEnd) {
+    var list = [];
+    (events || []).forEach(function (ev) {
+      expandEvent(ev, rangeStart, rangeEnd).forEach(function (date) {
+        list.push({ event: ev, date: date });
+      });
+    });
+    list.sort(function (a, b) {
+      if (a.date !== b.date) return a.date < b.date ? -1 : 1;
+      var ta = a.event.time || "", tb = b.event.time || "";
+      if (ta !== tb) return ta < tb ? -1 : 1;
+      return a.event.title < b.event.title ? -1 : 1;
+    });
+    return list;
+  }
+
+  /* ---------- 残り日数・お知らせ ---------- */
+  /* 期限・最終の「あと○日」ラベル。過ぎていたら null */
+  function remainingLabel(occDate, today) {
+    var diff = diffDays(today, occDate);
+    if (diff < 0) return null;
+    if (diff === 0) return "今日";
+    return "あと" + diff + "日";
+  }
+  /* お知らせ段階。14日以内に入ったら最も近い段階名、範囲外は null */
+  function noticeStage(diff) {
+    if (diff < 0 || diff > 14) return null;
+    if (diff === 0) return "当日";
+    if (diff === 1) return "前日";
+    if (diff <= 3) return "3日以内";
+    if (diff <= 7) return "7日以内";
+    return "14日以内";
+  }
+  function doneKey(eventId, date) { return eventId + "@" + date; }
+  /*
+   * お知らせ一覧：⏳期限／🎬最終 の予定で、今日から14日以内の
+   * 「未完了の最初の発生分」を1件ずつ返す。完了済みは出さない。
+   * doneSet は doneKey の Set または配列。
+   */
+  function notices(events, today, doneSet) {
+    var done = {};
+    (doneSet ? Array.from(doneSet) : []).forEach(function (k) { done[k] = true; });
+    var out = [];
+    (events || []).forEach(function (ev) {
+      if (ev.kind !== "deadline" && ev.kind !== "final") return;
+      var dates = expandEvent(ev, today, addDays(today, 14));
+      for (var i = 0; i < dates.length; i++) {
+        if (done[doneKey(ev.id, dates[i])]) continue;
+        var diff = diffDays(today, dates[i]);
+        out.push({ event: ev, date: dates[i], diff: diff, stage: noticeStage(diff) });
+        break;
+      }
+    });
+    out.sort(function (a, b) { return a.diff - b.diff; });
+    return out;
+  }
+
+  /* ---------- サンプル ---------- */
+  function sampleEvents(today) {
+    return [
+      { title: "動画公開", date: today, time: "19:00", repeat: "daily",
+        repeatUntil: addDays(today, 60), kind: "auto",
+        note: "サンプルです。自由に編集・削除してください。" },
+      { title: "週刊記事の下書き", date: addDays(today, 3), time: "05:30",
+        repeat: "weekly", repeatUntil: "", kind: "auto", note: "" },
+      { title: "申込締切", date: addDays(today, 10), time: "",
+        repeat: "none", repeatUntil: "", kind: "deadline", note: "" },
+      { title: "毎月の振り返り", date: today, time: "",
+        repeat: "monthly", repeatUntil: "", kind: "auto", note: "" },
+      { title: "最終話公開", date: addDays(today, 45), time: "19:00",
+        repeat: "none", repeatUntil: "", kind: "final", note: "" }
+    ];
+  }
+
+  /* ---------- .ics 書き出し ---------- */
+  function escapeText(s) {
+    return String(s == null ? "" : s)
+      .replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,")
+      .replace(/\r\n|\r|\n/g, "\\n");
+  }
+  function unescapeText(s) {
+    return String(s == null ? "" : s)
+      .replace(/\\n/gi, "\n").replace(/\\,/g, ",").replace(/\\;/g, ";")
+      .replace(/\\\\/g, "\\");
+  }
+  function utf8Len(s) {
+    var n = 0;
+    for (var i = 0; i < s.length; i++) {
+      var c = s.codePointAt(i);
+      if (c > 0xffff) i++;
+      n += c < 0x80 ? 1 : c < 0x800 ? 2 : c < 0x10000 ? 3 : 4;
+    }
+    return n;
+  }
+  /* 75バイトで折り返す（継続行は先頭に空白1つ。マルチバイト文字の途中で切らない） */
+  function foldLine(line) {
+    if (utf8Len(line) <= 75) return line;
+    var parts = [], cur = "", curLen = 0, limit = 75;
+    for (var i = 0; i < line.length; i++) {
+      var ch = String.fromCodePoint(line.codePointAt(i));
+      if (ch.length === 2) i++;
+      var l = utf8Len(ch);
+      if (curLen + l > limit) {
+        parts.push(cur);
+        cur = " " + ch; curLen = 1 + l; limit = 75;
+      } else {
+        cur += ch; curLen += l;
+      }
+    }
+    if (cur) parts.push(cur);
+    return parts.join("\r\n");
+  }
+  function icsDate(s) { return s.replace(/-/g, ""); }
+  function icsDateTime(date, time) {
+    return icsDate(date) + "T" + time.replace(":", "") + "00";
+  }
+  /* UNTIL: 終日開始なら日付、時刻開始なら UTC 日時（その日の終わり＝23:59:59 JST） */
+  function icsUntil(ev) {
+    if (!ev.time) return icsDate(ev.repeatUntil);
+    return icsDate(ev.repeatUntil) + "T145959Z";
+  }
+  /* 「N日前の19:00」に鳴る TRIGGER（開始時刻からの相対） */
+  function triggerBefore(ev, daysBefore) {
+    var startMin = 0;
+    if (ev.time) {
+      var p = ev.time.split(":");
+      startMin = (+p[0]) * 60 + (+p[1]);
+    }
+    var offsetMin = -(daysBefore * 1440) + (19 * 60 - startMin); /* 負の値 */
+    var total = -offsetMin;
+    var d = Math.floor(total / 1440);
+    var h = Math.floor((total % 1440) / 60);
+    var mi = total % 60;
+    var s = "-P";
+    if (d) s += d + "D";
+    if (h || mi || !d) {
+      s += "T";
+      if (h) s += h + "H";
+      if (mi) s += mi + "M";
+      if (!h && !mi) s += "0S";
+    }
+    return s;
+  }
+  function alarmDaysFor(ev) {
+    if (ev.kind === "deadline" || ev.kind === "final") return [14, 7, 3, 1];
+    if (ev.repeat === "weekly") return [1];
+    return [];
+  }
+  function buildICS(events, now) {
+    var stamp = (now || new Date()).toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
+    var lines = [
+      "BEGIN:VCALENDAR",
+      "VERSION:2.0",
+      "PRODID:-//hiro//kumakoyomi v0.1//JA",
+      "CALSCALE:GREGORIAN",
+      "BEGIN:VTIMEZONE",
+      "TZID:Asia/Tokyo",
+      "BEGIN:STANDARD",
+      "DTSTART:19700101T000000",
+      "TZOFFSETFROM:+0900",
+      "TZOFFSETTO:+0900",
+      "TZNAME:JST",
+      "END:STANDARD",
+      "END:VTIMEZONE"
+    ];
+    (events || []).forEach(function (ev) {
+      var icon = iconFor(ev);
+      lines.push("BEGIN:VEVENT");
+      lines.push("UID:" + (ev.id || "event") + "@kumakoyomi");
+      lines.push("DTSTAMP:" + stamp);
+      if (ev.time) {
+        lines.push("DTSTART;TZID=Asia/Tokyo:" + icsDateTime(ev.date, ev.time));
+        /* 終了は1時間後（日付またぎ対応） */
+        var p = ev.time.split(":"), endMin = (+p[0]) * 60 + (+p[1]) + 60;
+        var endDate = addDays(ev.date, Math.floor(endMin / 1440));
+        var endTime = pad2(Math.floor((endMin % 1440) / 60)) + ":" + pad2(endMin % 60);
+        lines.push("DTEND;TZID=Asia/Tokyo:" + icsDateTime(endDate, endTime));
+      } else {
+        lines.push("DTSTART;VALUE=DATE:" + icsDate(ev.date));
+        lines.push("DTEND;VALUE=DATE:" + icsDate(addDays(ev.date, 1)));
+      }
+      if (ev.repeat && ev.repeat !== "none") {
+        var freq = { daily: "DAILY", weekly: "WEEKLY", monthly: "MONTHLY", yearly: "YEARLY" }[ev.repeat];
+        var rrule = "RRULE:FREQ=" + freq;
+        if (ev.repeatUntil) rrule += ";UNTIL=" + icsUntil(ev);
+        lines.push(rrule);
+      }
+      lines.push("SUMMARY:" + escapeText((icon ? icon + " " : "") + ev.title));
+      if (ev.note) lines.push("DESCRIPTION:" + escapeText(ev.note));
+      alarmDaysFor(ev).forEach(function (days) {
+        lines.push("BEGIN:VALARM");
+        lines.push("ACTION:DISPLAY");
+        lines.push("DESCRIPTION:" + escapeText(ev.title));
+        lines.push("TRIGGER:" + triggerBefore(ev, days));
+        lines.push("END:VALARM");
+      });
+      lines.push("END:VEVENT");
+    });
+    lines.push("END:VCALENDAR");
+    return lines.map(foldLine).join("\r\n") + "\r\n";
+  }
+
+  /* ---------- .ics 読み込み ---------- */
+  function unfold(text) {
+    return String(text || "").replace(/\r\n[ \t]|\n[ \t]|\r[ \t]/g, "");
+  }
+  /* DTSTART の値 → {date, time}。UTC(Z付き)は JST に換算する */
+  function parseIcsDateTime(value) {
+    var m = /^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})?(Z)?)?$/.exec(value.trim());
+    if (!m) return null;
+    var date = fmtDate(+m[1], +m[2], +m[3]);
+    if (!parseDate(date)) return null;
+    if (m[4] === undefined) return { date: date, time: "" };
+    var hh = +m[4], mm = +m[5];
+    if (m[7] === "Z") {
+      var total = hh * 60 + mm + 9 * 60; /* UTC→JST */
+      date = addDays(date, Math.floor(total / 1440));
+      hh = Math.floor((total % 1440) / 60);
+      mm = total % 60;
+    }
+    return { date: date, time: pad2(hh) + ":" + pad2(mm) };
+  }
+  /*
+   * .ics テキスト → {events, skipped}
+   * SUMMARY 先頭の頻度アイコンは剥がして kind/repeat に反映する
+   * （RRULE がある場合は繰り返しは RRULE を正とする）。
+   * id は付けない（呼び出し側で付ける）。
+   */
+  function parseICS(text) {
+    var lines = unfold(text).split(/\r\n|\n|\r/);
+    var events = [], skipped = 0, cur = null, inAlarm = false;
+    lines.forEach(function (line) {
+      if (line === "BEGIN:VEVENT") { cur = {}; inAlarm = false; return; }
+      if (line === "END:VEVENT") {
+        if (cur && cur.title !== undefined && cur.date) events.push(cur);
+        else if (cur) skipped++;
+        cur = null; return;
+      }
+      if (!cur) return;
+      if (line === "BEGIN:VALARM") { inAlarm = true; return; }
+      if (line === "END:VALARM") { inAlarm = false; return; }
+      if (inAlarm) return;
+      var idx = line.indexOf(":");
+      if (idx < 0) return;
+      var name = line.slice(0, idx).split(";")[0].toUpperCase();
+      var value = line.slice(idx + 1);
+      if (name === "SUMMARY") {
+        var title = unescapeText(value).trim();
+        var kind = "auto", repeatHint = "";
+        for (var i = 0; i < KNOWN_ICONS.length; i++) {
+          var ic = KNOWN_ICONS[i];
+          if (title.indexOf(ic) === 0) {
+            title = title.slice(ic.length).replace(/^\s+/, "");
+            if (ic === ICONS.deadline) kind = "deadline";
+            else if (ic === ICONS.irregular) kind = "irregular";
+            else if (ic === ICONS.final) kind = "final";
+            else if (ic === ICONS.daily) repeatHint = "daily";
+            else if (ic === ICONS.weekly) repeatHint = "weekly";
+            else if (ic === ICONS.monthly) repeatHint = "monthly";
+            break;
+          }
+        }
+        cur.title = title;
+        cur.kind = kind;
+        cur._repeatHint = repeatHint;
+      } else if (name === "DTSTART") {
+        var dt = parseIcsDateTime(value);
+        if (dt) { cur.date = dt.date; cur.time = dt.time; }
+      } else if (name === "RRULE") {
+        value.split(";").forEach(function (part) {
+          var kv = part.split("=");
+          if (kv[0] === "FREQ") {
+            cur.repeat = { DAILY: "daily", WEEKLY: "weekly", MONTHLY: "monthly", YEARLY: "yearly" }[kv[1]] || "none";
+          } else if (kv[0] === "UNTIL") {
+            var u = parseIcsDateTime(kv[1]);
+            if (u) cur.repeatUntil = u.date;
+          }
+        });
+      } else if (name === "DESCRIPTION") {
+        cur.note = unescapeText(value);
+      }
+    });
+    events.forEach(function (ev) {
+      if (!ev.repeat) ev.repeat = ev._repeatHint || "none";
+      if (!ev.repeatUntil) ev.repeatUntil = "";
+      if (!ev.kind) ev.kind = "auto";
+      if (ev.time === undefined) ev.time = "";
+      if (!ev.note) ev.note = "";
+      delete ev._repeatHint;
+    });
+    return { events: events, skipped: skipped };
+  }
+
+  var api = {
+    ICONS: ICONS,
+    parseDate: parseDate, daysInMonth: daysInMonth, fmtDate: fmtDate,
+    addDays: addDays, diffDays: diffDays, weekday: weekday, todayStr: todayStr,
+    iconFor: iconFor, expandEvent: expandEvent, occurrencesFor: occurrencesFor,
+    remainingLabel: remainingLabel, noticeStage: noticeStage,
+    doneKey: doneKey, notices: notices, sampleEvents: sampleEvents,
+    buildICS: buildICS, parseICS: parseICS, foldLine: foldLine, utf8Len: utf8Len
+  };
+  if (typeof module !== "undefined" && module.exports) module.exports = api;
+  global.KumaKoyomi = api;
+})(typeof window !== "undefined" ? window : globalThis);
