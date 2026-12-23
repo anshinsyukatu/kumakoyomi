@@ -10,7 +10,7 @@
 <meta name="theme-color" content="#f0dcbc" />
 <title>くま暦</title>
 <style>
-  /* くま暦 v1.0
+  /* くま暦 v1.1
      配色は家族ルック：背景は白、カードは「くまカラー」#f0dcbc、文字 #3a352d、アクセント #8c4a12。
      種類ごとの文字色（logic.js KIND_COLORS）：毎日#8C4A12／毎週#1256A0／毎月#1B6B3A／
      不定期#6A1B9A／期限#B71C1C／最終#AD1457。全色、白地とくまカラー地の両方で4.5:1以上。
@@ -275,6 +275,45 @@
   }
   .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 
+
+  /* グループ・仮／確定・参加のチップ（v1.1）。背景と文字は固定色ペア。
+     参加 #1B6B3A／不参加 #B71C1C／確認中 #8C4A12 は白文字で4.5:1以上
+     （白地での文字色コントラストと同値。テストで計算確認）。
+     グループ色チップは地がグループ色・白文字（同じ理由で4.5:1以上）。 */
+  .occ-chips{display:flex;gap:5px;flex-wrap:wrap;margin-top:3px}
+  .chip{
+    border-radius:999px;font-size:11.5px;font-weight:700;
+    padding:0 8px;white-space:nowrap;line-height:1.7;
+  }
+  .chip-group{background:#F0DCBC;color:#3A352D;border:1px solid #B39B6D}
+  .chip-group.colored{color:#FFFFFF;border:1px solid transparent}
+  .chip-tentative{background:#FFF6DE;color:#8C4A12;border:1.4px dashed #8C4A12}
+  .chip-yes{background:#1B6B3A;color:#FFFFFF;border:1px solid #1B6B3A}
+  .chip-no{background:#B71C1C;color:#FFFFFF;border:1px solid #B71C1C}
+  .chip-maybe{background:#8C4A12;color:#FFFFFF;border:1px solid #8C4A12}
+  .occ-updated{font-size:11.5px;color:#6B6151;margin-top:2px}
+  /* 仮の予定はカードの枠を破線に */
+  .occ.tentative{border:1.6px dashed #8C4A12}
+  /* グループ表示・非表示バー（v1.1） */
+  .group-bar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px}
+  .group-bar .group-bar-label{font-size:12.5px;font-weight:700;color:#6B6151}
+  .group-toggle{
+    background:#FFFFFF;color:#3A352D;border:1.6px solid #C9B98F;border-radius:999px;
+    padding:4px 12px;font-size:13px;font-weight:700;
+    display:inline-flex;align-items:center;gap:5px;
+  }
+  .group-toggle .cdot{font-size:14px;line-height:1}
+  .group-toggle.hidden-group{background:#FFFFFF;color:#6B6151;border-color:#C9B98F;text-decoration:line-through}
+  /* データタブのグループ一覧（v1.1） */
+  .group-row{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:14px;color:#3A352D}
+  .group-row .gname{flex:1;min-width:0;font-weight:700;word-break:break-word}
+  .group-row select{width:auto;flex:0 0 auto}
+  .group-row label{display:inline-flex;align-items:center;gap:4px;font-size:13px;font-weight:700;color:#3A352D;cursor:pointer}
+  .group-row input[type="checkbox"]{width:18px;height:18px;accent-color:#8C4A12;margin:0}
+  /* 変更の確認モーダル（v1.1） */
+  .conflict-list{margin:6px 0;padding-left:1.3em;font-size:13px;color:#3A352D;max-height:40vh;overflow:auto}
+  .conflict-list li{margin:3px 0;word-break:break-word}
+
   /* ダークモードでも反転させない（固定色ペアの再指定） */
   @media (prefers-color-scheme: dark){
     body{background:#FFFFFF;color:#3A352D}
@@ -336,6 +375,20 @@
     .cal-cell.selected .first-title{color:#FFFFFF !important}
     .update-btn{background:#8C4A12;color:#FFFFFF}
     .toast{background:#3A352D;color:#FFFFFF}
+    .chip-group{background:#F0DCBC;color:#3A352D;border-color:#B39B6D}
+    .chip-group.colored{color:#FFFFFF}
+    .chip-tentative{background:#FFF6DE;color:#8C4A12;border-color:#8C4A12}
+    .chip-yes{background:#1B6B3A;color:#FFFFFF;border-color:#1B6B3A}
+    .chip-no{background:#B71C1C;color:#FFFFFF;border-color:#B71C1C}
+    .chip-maybe{background:#8C4A12;color:#FFFFFF;border-color:#8C4A12}
+    .occ-updated{color:#6B6151}
+    .occ.tentative{border-color:#8C4A12}
+    .group-bar .group-bar-label{color:#6B6151}
+    .group-toggle{background:#FFFFFF;color:#3A352D;border-color:#C9B98F}
+    .group-toggle.hidden-group{background:#FFFFFF;color:#6B6151;border-color:#C9B98F}
+    .group-row{color:#3A352D}
+    .group-row label{color:#3A352D}
+    .conflict-list{color:#3A352D}
   }
 </style>
 </head>
@@ -344,7 +397,7 @@
   <header class="top">
     <h1>くま暦<span class="bear-c" role="img" aria-label="くまま"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6.8" cy="5.4" r="2.7" fill="currentColor"/><circle cx="17.2" cy="5.4" r="2.7" fill="currentColor"/><path d="M12 20.8c-4.3 0-7-2.6-7-6.2C5 10.7 8.1 7.5 12 7.5s7 3.2 7 7.1c0 3.6-2.7 6.2-7 6.2Z" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linejoin="round"/><circle cx="9.4" cy="13.3" r="1.1" fill="currentColor"/><circle cx="14.6" cy="13.3" r="1.1" fill="currentColor"/><path d="M10.1 16.2c.6.5 1.2.8 1.9.8s1.3-.3 1.9-.8" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/></svg></span></h1>
     <p class="tagline">このアプリは無料です。<br />有料記事の購入者向けです。<br />URLの転載・再配布はご遠慮ください</p>
-    <span class="ver">v1.0</span>
+    <span class="ver">v1.1</span>
   </header>
 
   <nav class="tabs" id="tabs">
@@ -431,6 +484,33 @@
         <div class="form-hint">自動は種類の色。選ぶと、その予定だけ文字と丸の色が変わります。</div>
       </div>
       <div class="full">
+        <label for="f-group">グループ名（任意・自由入力）</label>
+        <input type="text" id="f-group" list="group-list" placeholder="例：家族、仕事、チェ輪" />
+        <datalist id="group-list"></datalist>
+        <div class="form-hint">同じ名前の予定が1つのグループになります。色と表示・非表示は「データ」タブでグループごとに決められます。</div>
+      </div>
+      <div>
+        <label for="f-status">仮／確定</label>
+        <select id="f-status">
+          <option value="confirmed">確定</option>
+          <option value="tentative">仮</option>
+        </select>
+      </div>
+      <div>
+        <label for="f-participation">参加</label>
+        <select id="f-participation">
+          <option value="">（未選択）</option>
+          <option value="yes">参加</option>
+          <option value="no">不参加</option>
+          <option value="maybe">確認中</option>
+        </select>
+      </div>
+      <div class="full">
+        <label for="f-updated-by">更新した人（任意）</label>
+        <input type="text" id="f-updated-by" placeholder="例：hiro" />
+        <div class="form-hint" id="f-updated-info">保存すると、更新した人と時刻が予定に残ります。名前が空なら時刻だけ残ります。</div>
+      </div>
+      <div class="full">
         <label for="f-note">メモ（任意）</label>
         <textarea id="f-note" rows="2"></textarea>
       </div>
@@ -451,6 +531,16 @@
       <button type="button" class="btn danger" data-action="delete-one">この回だけ削除</button>
       <button type="button" class="btn danger" data-action="delete-all">全部削除</button>
       <button type="button" class="btn" data-action="delete-cancel">キャンセル</button>
+    </div>
+  </div>
+
+  <div class="modal-back" id="conflict-modal" hidden>
+    <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="conflict-modal-title">
+      <h2 id="conflict-modal-title">変更を受け取りました</h2>
+      <p id="conflict-modal-text"></p>
+      <ul class="conflict-list" id="conflict-list"></ul>
+      <button type="button" class="btn primary" data-action="conflict-overwrite">上書きする</button>
+      <button type="button" class="btn" data-action="conflict-skip">上書きしない</button>
     </div>
   </div>
 
@@ -481,7 +571,8 @@
   ];
   var formColor = "auto";
 
-  var events = load(EV_KEY, []);
+  /* 旧形式データも新項目の既定値で補完して読む（v1.1。既存項目は消えない） */
+  var events = load(EV_KEY, []).map(function (ev) { return K.normalizeEvent(ev); });
   var doneList = K.normalizeDoneList(load(DONE_KEY, []));
   var view = "month";
   var today = K.todayStr();
@@ -495,7 +586,8 @@
   /* 設定：祝日の表示／非表示（v0.7、既定オン）、週の始まりと文字サイズ（v0.11） */
   var settings = loadSettings();
   function loadSettings() {
-    var out = { showHolidays: true, weekMode: "today7", fontSize: "normal" };
+    var out = { showHolidays: true, weekMode: "today7", fontSize: "normal",
+                groupColors: {}, hiddenGroups: [], myName: "" };
     try {
       var raw = localStorage.getItem(SETTINGS_KEY);
       var val = raw ? JSON.parse(raw) : null;
@@ -503,6 +595,9 @@
         out.showHolidays = val.showHolidays !== false;
         out.weekMode = K.normalizeWeekMode(val.weekMode);
         out.fontSize = val.fontSize === "large" ? "large" : "normal";
+        out.groupColors = K.normalizeGroupColors(val.groupColors);
+        out.hiddenGroups = K.normalizeHiddenGroups(val.hiddenGroups);
+        out.myName = typeof val.myName === "string" ? val.myName : "";
       }
     } catch (e) {}
     return out;
@@ -517,6 +612,14 @@
   /* 祝日名（表示オフなら空）。表示だけに使い、予定データには入れない */
   function holidayOf(date) {
     return settings.showHolidays ? K.holidayName(date) : "";
+  }
+  /* グループの表示・非表示を反映した予定（v1.1）。検索だけは全部から探す */
+  function visible() {
+    return K.visibleEvents(events, settings.hiddenGroups);
+  }
+  /* 実効色：予定ごとの色指定 ＞ グループ色 ＞ 種類の色（v1.1） */
+  function colorOf(ev) {
+    return K.effectiveColorFor(ev, settings.groupColors);
   }
 
   function load(key, fallback) {
@@ -601,12 +704,56 @@
     return '<div class="occ-location">📍 <a href="' + esc(url) +
       '" target="_blank" rel="noopener">' + esc(ev.location) + "</a></div>";
   }
+  /* グループ・仮・参加のチップ（v1.1）。確定と参加未選択は印なし */
+  function chipsHtml(ev) {
+    var chips = [];
+    var group = K.groupOf(ev);
+    if (group) {
+      var gk = K.groupColorKeyFor(ev, settings.groupColors);
+      chips.push(gk
+        ? '<span class="chip chip-group colored" style="background:' +
+          K.EVENT_COLORS[gk] + '">' + esc(group) + "</span>"
+        : '<span class="chip chip-group">' + esc(group) + "</span>");
+    }
+    if (K.statusOf(ev) === "tentative") {
+      chips.push('<span class="chip chip-tentative">仮</span>');
+    }
+    var part = K.participationOf(ev);
+    if (part) {
+      chips.push('<span class="chip chip-' + part + '">' +
+        esc(K.participationLabel(ev)) + "</span>");
+    }
+    return chips.length
+      ? '<div class="occ-chips">' + chips.join("") + "</div>" : "";
+  }
+  function updatedHtml(ev) {
+    var label = K.updatedLabel(ev);
+    return label ? '<div class="occ-updated">' + esc(label) + "</div>" : "";
+  }
+  /* グループ表示・非表示バー（v1.1）：タップで切り替え、設定は端末内保存 */
+  function groupBarHtml() {
+    var groups = K.groupsOf(events);
+    if (!groups.length) return "";
+    return '<div class="group-bar"><span class="group-bar-label">グループ</span>' +
+      groups.map(function (g) {
+        var hidden = settings.hiddenGroups.indexOf(g.name) >= 0;
+        var gk = settings.groupColors[g.name];
+        return '<button type="button" class="group-toggle' +
+          (hidden ? " hidden-group" : "") + '" data-action="group-toggle" ' +
+          'data-group="' + esc(g.name) + '" aria-pressed="' +
+          (hidden ? "false" : "true") + '" title="' +
+          (hidden ? "タップで表示する" : "タップで隠す") + '">' +
+          (gk ? '<span class="cdot" style="color:' + K.EVENT_COLORS[gk] +
+            '">●</span>' : "") +
+          esc(g.name) + (hidden ? "（非表示）" : "") + "</button>";
+      }).join("") + "</div>";
+  }
   function occHtml(occ) {
     var ev = occ.event, date = occ.date;
     var occDate = occ.occDate || date;
     /* 期限が近い（残り3日以内）時は強い赤＋太字（v0.11） */
     var urgent = K.isUrgent(ev, occDate, today);
-    var color = urgent ? K.URGENT_COLOR : K.colorFor(ev);
+    var color = urgent ? K.URGENT_COLOR : colorOf(ev);
     var icon = K.iconFor(ev);
     var remain = "";
     if (ev.kind === "deadline" || ev.kind === "final") {
@@ -632,20 +779,23 @@
     }
     var done = K.isDone(doneList, ev.id, occDate);
     return '<div class="occ' + (done ? " is-done" : "") +
+      (K.statusOf(ev) === "tentative" ? " tentative" : "") +
       '" style="color:' + color + '">' +
       '<div class="occ-main">' +
       '<div class="occ-time-row">' + doneBtnHtml(ev, occDate) +
       '<span class="occ-time">' + timeText + "</span></div>" +
       '<div class="occ-line"><span class="occ-title' + (urgent ? " urgent" : "") + '">' +
       (icon ? icon + " " : "") + esc(ev.title) + "</span>" + remain + "</div>" +
+      chipsHtml(ev) +
       locationHtml(ev) +
       (ev.note ? '<div class="occ-note">' + esc(ev.note) + "</div>" : "") +
+      updatedHtml(ev) +
       "</div>" +
       actionsHtml(ev, color, occDate) +
       "</div>";
   }
   function daySection(date) {
-    var occs = K.occurrencesFor(events, date, date);
+    var occs = K.occurrencesFor(visible(), date, date);
     var holiday = holidayOf(date);
     var html = '<div class="day-head">' + dateLabel(date) +
       (holiday ? '<span class="holiday-label">' + esc(holiday) + "</span>" : "") +
@@ -685,12 +835,12 @@
       "day-next", "翌日",
       dayCursor !== today ? "day-today" : "", "今日に戻る");
     if (!events.length) return html + emptyStateHtml();
-    var list = dayCursor === today ? K.notices(events, today, doneList) : [];
+    var list = dayCursor === today ? K.notices(visible(), today, doneList) : [];
     if (list.length) {
       html += '<section class="notice-card"><h2>お知らせ</h2>';
       list.forEach(function (n) {
         var color = K.isUrgent(n.event, n.date, today)
-          ? K.URGENT_COLOR : K.colorFor(n.event);
+          ? K.URGENT_COLOR : colorOf(n.event);
         var icon = K.iconFor(n.event);
         html += '<div class="notice-row">' + doneBtnHtml(n.event, n.date) +
           '<div class="notice-main">' +
@@ -700,8 +850,10 @@
           '<div class="when" style="color:' + color + '">' + dateLabel(n.date) + "・" +
           esc(K.remainingLabel(n.date, today) || "") + "</div>" +
           locationHtml(n.event) +
+          chipsHtml(n.event) +
           (n.event.note ? '<div class="occ-note" style="color:' + color + '">' +
             esc(n.event.note) + "</div>" : "") +
+          updatedHtml(n.event) +
           "</div>" +
           actionsHtml(n.event, color, n.date) +
           "</div>";
@@ -732,7 +884,7 @@
     var gridStart = K.addDays(first, -K.weekday(first));
     var gridEnd = K.addDays(gridStart, 41);
     var byDate = {};
-    K.occurrencesFor(events, gridStart, gridEnd).forEach(function (occ) {
+    K.occurrencesFor(visible(), gridStart, gridEnd).forEach(function (occ) {
       (byDate[occ.date] = byDate[occ.date] || []).push(occ);
     });
     var html = '<div class="month-nav">' +
@@ -753,7 +905,8 @@
       if (p.m !== m) cls += " other";
       if (date === today) cls += " today";
       if (date === selectedDate) cls += " selected";
-      var dots = K.dotStatesFor(byDate[date] || [], doneList, 5).map(function (d) {
+      var dots = K.dotStatesFor(byDate[date] || [], doneList, 5,
+        settings.groupColors).map(function (d) {
         return '<span class="dot' + (d.done ? " done" : "") +
           '" style="background:' + d.color + '"></span>';
       }).join("");
@@ -764,7 +917,7 @@
       var firstHtml = first
         ? '<span class="first-title' + (firstDone ? " done" : "") + '" style="color:' +
           (K.isUrgent(first.event, first.occDate || date, today)
-            ? K.URGENT_COLOR : K.colorFor(first.event)) + '">' +
+            ? K.URGENT_COLOR : colorOf(first.event)) + '">' +
           esc(first.event.title) + "</span>"
         : "";
       html += '<button type="button" class="' + cls + '" data-action="day" data-date="' + date + '">' +
@@ -783,7 +936,7 @@
     var hits = K.searchEvents(events, searchQuery);
     if (!hits.length) return '<div class="empty-note">見つかりませんでした</div>';
     return hits.map(function (ev) {
-      var color = K.colorFor(ev);
+      var color = colorOf(ev);
       var icon = K.iconFor(ev);
       return '<div class="occ" style="color:' + color + '" data-action="edit" data-id="' +
         esc(ev.id) + '">' +
@@ -793,8 +946,10 @@
         '<div class="occ-line"><span class="occ-title">' +
         (icon ? icon + " " : "") + esc(ev.title) + "</span>" +
         '<span class="occ-kind">' + esc(K.kindLabel(ev)) + "</span></div>" +
+        chipsHtml(ev) +
         locationHtml(ev) +
         (ev.note ? '<div class="occ-note">' + esc(ev.note) + "</div>" : "") +
+        updatedHtml(ev) +
         "</div>" +
         actionsHtml(ev, color) +
         "</div>";
@@ -875,7 +1030,7 @@
        "移し方は、古い端末の「データ」タブで「.ics 書き出し」を押し、" +
        "書き出したファイルをメールなどで新しい端末へ送る（または保存しておく）。" +
        "新しい端末でくま暦を開き、「データ」タブの「.ics 読み込み」でそのファイルを読み込みます。" +
-       "予定の名前・日時・繰り返し・場所・メモ、選んだ色、通知が鳴るかどうかと時刻は移ります。" +
+       "予定の名前・日時・繰り返し・場所・メモ、選んだ色、グループ名とグループの色、仮／確定、参加／不参加／確認中、更新した人と時刻、通知が鳴るかどうかと時刻は移ります。" +
        "ただし通知の「自動」は、移った先では「あり」か「なし」に変わります（鳴り方は同じです）。" +
        "「済」チェックの記録は移りません（.icsに含まれていないためです）。" +
        "祝日の表示・週の表示・文字サイズの設定も移らないので、新しい端末で選び直してください。" +
@@ -883,7 +1038,7 @@
       ["見る・探す",
        "月・今日・週のタブで見ます。今日と週は前後の移動もできます。" +
        "月カレンダーには、その日の最初の予定名が小さく出ます。" +
-       "予定を探す時は「データ」タブの検索で、予定名やメモ、場所から見つけられます。"],
+       "予定を探す時は「データ」タブの検索で、予定名やメモ、場所、グループ名から見つけられます。"],
       ["開始・終了と場所",
        "予定には開始・終了の日付と時刻、場所を付けられます。複数日にまたがる予定は、" +
        "かかる日に「2日目」のように出ます。場所は📍をタップすると地図検索が開きます。"],
@@ -901,7 +1056,21 @@
        "カードの🔔ボタンでもオンオフを切り替えられます。" +
        "実際に鳴らすのは、.icsを入れた先のカレンダーアプリです。"],
       ["色",
-       "文字の色は種類で決まります。予定ごとに、編集画面で好きな色に変えることもできます。"],
+       "文字の色は種類で決まります。グループに色を決めると、そのグループの予定はその色になります。" +
+       "予定ごとに色を選んだ場合は、その予定だけ選んだ色が優先されます" +
+       "（優先順位は、予定ごとの色 ＞ グループの色 ＞ 種類の色）。"],
+      ["グループ・仮／確定・参加",
+       "予定にグループ名を付けられます（自由入力。例：家族、仕事）。" +
+       "グループごとに色を固定でき、月・今日・週の上にあるグループのボタンや、" +
+       "「データ」タブのグループ一覧で、表示・非表示を切り替えられます" +
+       "（隠しても検索では見つかります）。" +
+       "予定ごとに「仮／確定」も選べます。仮の予定は破線の枠と「仮」の印で分かります（確定は印なし）。" +
+       "「参加／不参加／確認中」も選べて、印で分かります。" +
+       "予定を保存すると、更新した人と時刻が残ります（名前は編集画面で入れられます。空なら時刻だけ）。"],
+      ["変更を受け取った時",
+       "同じ予定の変更が入った.icsを読み込むと、自動では上書きしません。" +
+       "何が変わったかを見せて、「上書きする／しない」を1件ずつ選べます。" +
+       "新しい予定はそのまま追加され、内容が同じ予定は重複として飛ばします。"],
       ["祝日",
        "祝日は月カレンダーなどに表示されます。いらない時は「データ」タブで表示をオフにできます。"],
       ["編集・複製・削除",
@@ -923,9 +1092,39 @@
       '<p class="sub caution">このアプリは無料です。<br />有料記事の購入者向けです。<br />URLの転載・再配布はご遠慮ください</p></section>';
     return html;
   }
+  /* データタブのグループ設定（v1.1）：グループごとの色と表示・非表示。
+     色は予定ごとの色指定が無い予定に効く（優先順位は logic.js 参照） */
+  function groupSettingsHtml() {
+    var groups = K.groupsOf(events);
+    var html = '<div class="setting-select"><label for="my-name">自分の名前</label>' +
+      '<input type="text" id="my-name" placeholder="更新した人の初期値" value="' +
+      esc(settings.myName) + '" /></div>';
+    if (!groups.length) return html;
+    var colorOptions = [["", "自動（種類の色）"]].concat(
+      COLOR_CHOICES.slice(1).map(function (c) { return [c[0], c[1]]; }));
+    html += '<h2 style="margin-top:14px">グループ</h2>' +
+      '<p class="sub">グループごとに色を固定できます。表示のチェックを外すと、月・今日・週では隠れます（検索では見つかります）。</p>';
+    groups.forEach(function (g) {
+      var current = settings.groupColors[g.name] || "";
+      var shown = settings.hiddenGroups.indexOf(g.name) < 0;
+      html += '<div class="group-row">' +
+        (current ? '<span style="color:' + K.EVENT_COLORS[current] +
+          ';font-size:16px;line-height:1">●</span>' : "") +
+        '<span class="gname">' + esc(g.name) + "（" + g.count + "件）</span>" +
+        '<select data-group-color="' + esc(g.name) + '" aria-label="' +
+        esc(g.name) + 'の色">' +
+        colorOptions.map(function (o) {
+          return '<option value="' + o[0] + '"' +
+            (current === o[0] ? " selected" : "") + ">" + o[1] + "</option>";
+        }).join("") + "</select>" +
+        '<label><input type="checkbox" data-group-visible="' + esc(g.name) + '"' +
+        (shown ? " checked" : "") + " />表示</label></div>";
+    });
+    return html;
+  }
   function renderData() {
     return '<section class="card"><h2>検索</h2>' +
-      '<input type="text" id="search-input" placeholder="予定名・メモで探す" value="' +
+      '<input type="text" id="search-input" placeholder="予定名・メモ・グループで探す" value="' +
       esc(searchQuery) + '" />' +
       '<div class="search-results" id="search-results">' + searchResultsHtml() + "</div>" +
       "</section>" +
@@ -952,6 +1151,7 @@
       ">標準</option>" +
       '<option value="large"' + (settings.fontSize === "large" ? " selected" : "") +
       ">大きめ</option></select></div>" +
+      groupSettingsHtml() +
       (events.length
         ? '<div class="delete-row"><button type="button" class="btn danger" ' +
           'data-action="delete-all-events">予定を全部消す（' + events.length + "件）</button></div>"
@@ -968,9 +1168,9 @@
     var main = document.getElementById("main");
     if (view === "data") main.innerHTML = renderData();
     else if (view === "howto") main.innerHTML = renderHowto();
-    else if (view === "month") main.innerHTML = renderMonth();
-    else if (view === "today") main.innerHTML = renderToday();
-    else main.innerHTML = renderWeek();
+    else if (view === "month") main.innerHTML = groupBarHtml() + renderMonth();
+    else if (view === "today") main.innerHTML = groupBarHtml() + renderToday();
+    else main.innerHTML = groupBarHtml() + renderWeek();
   }
 
   /* ---------- フォーム ---------- */
@@ -1007,6 +1207,19 @@
     syncNotifyTimeVisibility();
     formColor = ev ? K.colorKeyFor(ev) : "auto";
     renderColorChoices();
+    document.getElementById("f-group").value = ev ? K.groupOf(ev) : "";
+    document.getElementById("group-list").innerHTML =
+      K.groupsOf(events).map(function (g) {
+        return '<option value="' + esc(g.name) + '"></option>';
+      }).join("");
+    document.getElementById("f-status").value = ev ? K.statusOf(ev) : "confirmed";
+    document.getElementById("f-participation").value =
+      ev ? K.participationOf(ev) : "";
+    document.getElementById("f-updated-by").value =
+      settings.myName || (ev ? K.updatedByOf(ev) : "");
+    document.getElementById("f-updated-info").textContent =
+      (ev && K.updatedLabel(ev) ? "今の記録：" + K.updatedLabel(ev) + "。" : "") +
+      "保存すると、更新した人と時刻が予定に残ります。名前が空なら時刻だけ残ります。";
     document.getElementById("f-note").value = ev ? (ev.note || "") : "";
     document.getElementById("f-delete-row").hidden = !ev || !!duplicate;
     var card = document.getElementById("form-card");
@@ -1032,6 +1245,10 @@
     var notifyTime = K.notifyTimeFor(
       { notifyTime: document.getElementById("f-notify-time").value });
     var note = document.getElementById("f-note").value.trim();
+    var group = document.getElementById("f-group").value.trim();
+    var status = document.getElementById("f-status").value;
+    var participation = document.getElementById("f-participation").value;
+    var updatedBy = document.getElementById("f-updated-by").value.trim();
     if (!title) { toast("タイトルを入れてください"); return; }
     if (!K.parseDate(date)) { toast("日付を入れてください"); return; }
     if (repeat === "none") until = "";
@@ -1047,7 +1264,14 @@
                  location: location, repeat: repeat,
                  repeatUntil: until || "", kind: kind, notify: notify,
                  notifyTime: notifyTime, color: formColor, note: note,
+                 group: group, status: status, participation: participation,
                  exdates: repeat === "none" ? [] : formExdates };
+    /* 更新した人と時刻（v1.1）：保存のたびに記録。名前は次回の初期値にもなる */
+    data = K.touchEvent(data, updatedBy);
+    if (updatedBy && updatedBy !== settings.myName) {
+      settings.myName = updatedBy;
+      saveSettings();
+    }
     if (editingId) {
       events = events.map(function (ev) {
         return ev.id === editingId ? Object.assign({}, ev, data) : ev;
@@ -1055,6 +1279,7 @@
       toast("保存しました");
     } else {
       data.id = newId();
+      data.uid = "";
       events.push(data);
       toast("追加しました");
     }
@@ -1126,7 +1351,8 @@
   /* ---------- データ入出力 ---------- */
   function exportICS() {
     if (!events.length) { toast("書き出す予定がありません"); return; }
-    var blob = new Blob([K.buildICS(events)], { type: "text/calendar;charset=utf-8" });
+    var blob = new Blob([K.buildICS(events, null, settings.groupColors)],
+      { type: "text/calendar;charset=utf-8" });
     var a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
     a.download = "くま暦.ics";
@@ -1136,23 +1362,85 @@
     setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
     setStatus(events.length + "件を書き出しました。");
   }
+  /*
+   * 読み込み（v1.1）：新規はそのまま追加。同じ予定（UID一致）の変更は
+   * 自動で上書きせず、変更内容を見せて1件ずつ選んでもらう（本人の決定）。
+   * グループ色は、まだ色が決まっていないグループだけ送り手の色を採用する。
+   */
+  var pendingConflicts = [];
+  var importSummary = null;
   function importFile(file) {
     var reader = new FileReader();
     reader.onload = function () {
       var result = K.parseICS(String(reader.result || ""));
-      var deduped = K.dedupeImport(events, result.events);
-      deduped.accepted.forEach(function (ev) { ev.id = newId(); events.push(ev); });
+      var plan = K.planImport(events, result.events);
+      settings.groupColors = K.mergeGroupColors(settings.groupColors, result.events);
+      saveSettings();
+      events = K.applyImport(events, { added: plan.added, conflicts: [] },
+        [], newId);
       save(); render();
-      var msg = deduped.accepted.length + "件を取り込みました。";
-      if (deduped.duplicates) {
-        msg += deduped.duplicates + "件は重複のため飛ばしました。";
-      }
-      if (result.skipped) msg += "（読めなかった予定 " + result.skipped + "件）";
-      setStatus(msg);
-      toast(msg);
+      importSummary = { added: plan.added.length, overwritten: 0,
+                        skippedConflicts: 0, duplicates: plan.duplicates,
+                        unreadable: result.skipped };
+      pendingConflicts = plan.conflicts.slice();
+      if (pendingConflicts.length) showNextConflict();
+      else finishImport();
     };
     reader.onerror = function () { toast("ファイルを読み込めませんでした"); };
     reader.readAsText(file);
+  }
+  function showNextConflict() {
+    var c = pendingConflicts[0];
+    if (!c) {
+      document.getElementById("conflict-modal").hidden = true;
+      finishImport();
+      return;
+    }
+    var rest = pendingConflicts.length > 1
+      ? "（あと" + (pendingConflicts.length - 1) + "件あります）" : "";
+    document.getElementById("conflict-modal-text").textContent =
+      "「" + c.existing.title + "」に変更が届いています。" + rest +
+      (K.updatedLabel(c.incoming)
+        ? "受け取った側の記録：" + K.updatedLabel(c.incoming) + "。" : "") +
+      "上書きしますか？";
+    document.getElementById("conflict-list").innerHTML =
+      c.changes.map(function (ch) {
+        return "<li>" + esc(ch.label) + "：" + esc(ch.before) +
+          " → " + esc(ch.after) + "</li>";
+      }).join("");
+    document.getElementById("conflict-modal").hidden = false;
+  }
+  function decideConflict(overwrite) {
+    var c = pendingConflicts.shift();
+    if (c && overwrite) {
+      events = K.applyImport(events, { added: [], conflicts: [c] },
+        [c.existing.id], newId);
+      save();
+      importSummary.overwritten++;
+    } else if (c) {
+      importSummary.skippedConflicts++;
+    }
+    render();
+    showNextConflict();
+  }
+  function finishImport() {
+    if (!importSummary) return;
+    var msg = importSummary.added + "件を取り込みました。";
+    if (importSummary.overwritten) {
+      msg += importSummary.overwritten + "件を上書きしました。";
+    }
+    if (importSummary.skippedConflicts) {
+      msg += importSummary.skippedConflicts + "件は上書きしませんでした。";
+    }
+    if (importSummary.duplicates) {
+      msg += importSummary.duplicates + "件は重複のため飛ばしました。";
+    }
+    if (importSummary.unreadable) {
+      msg += "（読めなかった予定 " + importSummary.unreadable + "件）";
+    }
+    importSummary = null;
+    setStatus(msg);
+    toast(msg);
   }
   /* ---------- 更新（右下ボタン） ---------- */
   function reloadPage() {
@@ -1216,6 +1504,18 @@
         ? "済みにしました" : "済みを取り消しました");
     }
     else if (action === "delete-all-events") deleteAllEvents();
+    else if (action === "group-toggle") {
+      var gname = btn.dataset.group;
+      var idx = settings.hiddenGroups.indexOf(gname);
+      if (idx >= 0) settings.hiddenGroups.splice(idx, 1);
+      else settings.hiddenGroups.push(gname);
+      settings.hiddenGroups = K.normalizeHiddenGroups(settings.hiddenGroups);
+      saveSettings(); render();
+      toast(idx >= 0 ? "「" + gname + "」を表示します"
+                     : "「" + gname + "」を隠しました");
+    }
+    else if (action === "conflict-overwrite") decideConflict(true);
+    else if (action === "conflict-skip") decideConflict(false);
     else if (action === "export") exportICS();
     else if (action === "import") document.getElementById("import-file").click();
     else if (action === "month-prev" || action === "month-next") {
@@ -1259,6 +1559,24 @@
     } else if (e.target.id === "font-size") {
       settings.fontSize = e.target.value === "large" ? "large" : "normal";
       saveSettings(); applyFontSize();
+    } else if (e.target.dataset && e.target.dataset.groupColor !== undefined) {
+      var gcName = e.target.dataset.groupColor;
+      if (e.target.value) settings.groupColors[gcName] = e.target.value;
+      else delete settings.groupColors[gcName];
+      settings.groupColors = K.normalizeGroupColors(settings.groupColors);
+      saveSettings(); render();
+      toast("「" + gcName + "」の色を変えました");
+    } else if (e.target.dataset && e.target.dataset.groupVisible !== undefined) {
+      var gvName = e.target.dataset.groupVisible;
+      var gvIdx = settings.hiddenGroups.indexOf(gvName);
+      if (e.target.checked && gvIdx >= 0) settings.hiddenGroups.splice(gvIdx, 1);
+      if (!e.target.checked && gvIdx < 0) settings.hiddenGroups.push(gvName);
+      settings.hiddenGroups = K.normalizeHiddenGroups(settings.hiddenGroups);
+      saveSettings(); render();
+    } else if (e.target.id === "my-name") {
+      settings.myName = e.target.value.trim();
+      saveSettings();
+      toast("自分の名前を保存しました");
     }
   });
   document.getElementById("import-file").addEventListener("change", function (e) {

@@ -1,5 +1,5 @@
 /*
- * くま暦 v1.0 ロジック（純粋関数）
+ * くま暦 v1.1 ロジック（純粋関数）
  * ブラウザ（window.KumaKoyomi）と Node（module.exports）の両方で読める。
  * 日付はすべて "YYYY-MM-DD" 文字列、時刻は "HH:MM" 文字列で扱う（タイムゾーン事故を避けるため）。
  */
@@ -130,24 +130,181 @@
     return key === "auto" ? KIND_COLORS[kindKeyFor(ev)] : EVENT_COLORS[key];
   }
   /* 月カレンダーの丸：その日の発生分の色を最大5つまで（6件以上は5つで止める） */
-  function dotsFor(occurrences, max) {
+  function dotsFor(occurrences, max, groupColors) {
     var limit = max == null ? 5 : max;
     return (occurrences || []).slice(0, limit).map(function (occ) {
-      return colorFor(occ.event);
+      return effectiveColorFor(occ.event, groupColors);
     });
   }
   /*
    * 月カレンダーの丸の状態（v0.18）：色＋済みかどうか。
    * 済んだ分の丸は薄く表示する（全部済んだ日は丸が全部薄い）。
    */
-  function dotStatesFor(occurrences, doneList, max) {
+  function dotStatesFor(occurrences, doneList, max, groupColors) {
     var limit = max == null ? 5 : max;
     return (occurrences || []).slice(0, limit).map(function (occ) {
       return {
-        color: colorFor(occ.event),
+        color: effectiveColorFor(occ.event, groupColors),
         done: isDone(doneList, occ.event.id, occ.occDate || occ.date)
       };
     });
+  }
+
+
+  /* ---------- グループ・仮／確定・参加・更新者（v1.1） ----------
+   * group：グループ名（自由入力、任意。空ならグループなし）。
+   * status：'confirmed'（確定、既定）/ 'tentative'（仮）。
+   * participation：''（未選択、既定）/ 'yes'（参加）/ 'no'（不参加）/ 'maybe'（確認中）。
+   * updatedBy / updatedAt：最後に更新した人と時刻（updatedAt は ISO 文字列、UTC）。
+   * uid：.ics の UID（受け取った変更を同じ予定として見分けるため。任意）。
+   * どれも任意項目で、フィールドなし・不正値は既定値として扱う（既存データ互換）。
+   *
+   * 色の優先順位（v1.1で決定）：
+   *   1. 予定ごとの色指定（ev.color が auto 以外）… その予定だけの明示指定が最優先
+   *   2. グループの色（groupColors[グループ名]）… グループごとに固定
+   *   3. 種類の色（従来どおり）
+   * グループ色に選べるのは EVENT_COLORS の7色だけ（コントラスト確認済みの色のみ）。
+   * グループ色の設定（groupColors）と表示・非表示（hiddenGroups）は
+   * 予定データとは別に端末の中だけに持つ（表示設定。settings に保存）。 */
+  function groupOf(ev) {
+    return ev && typeof ev.group === "string" ? ev.group.trim() : "";
+  }
+  function statusOf(ev) {
+    return ev && ev.status === "tentative" ? "tentative" : "confirmed";
+  }
+  function participationOf(ev) {
+    var v = ev && ev.participation;
+    return v === "yes" || v === "no" || v === "maybe" ? v : "";
+  }
+  var PARTICIPATION_LABELS = { yes: "参加", no: "不参加", maybe: "確認中" };
+  function participationLabel(ev) {
+    return PARTICIPATION_LABELS[participationOf(ev)] || "";
+  }
+  function statusLabel(ev) {
+    return statusOf(ev) === "tentative" ? "仮" : "確定";
+  }
+  function updatedByOf(ev) {
+    return ev && typeof ev.updatedBy === "string" ? ev.updatedBy.trim() : "";
+  }
+  /* updatedAt（ISO文字列）→ ミリ秒。読めなければ null */
+  function updatedAtMs(ev) {
+    if (!ev || typeof ev.updatedAt !== "string" || !ev.updatedAt) return null;
+    var t = Date.parse(ev.updatedAt);
+    return isNaN(t) ? null : t;
+  }
+  /* 「更新：名前 12月23日 14:20」（日本時間）。名前がなければ時刻だけ。
+     どちらもなければ ""。 */
+  function updatedLabel(ev) {
+    var by = updatedByOf(ev);
+    var ms = updatedAtMs(ev);
+    if (!by && ms === null) return "";
+    var when = "";
+    if (ms !== null) {
+      var jst = new Date(ms + 9 * 3600000);
+      when = (jst.getUTCMonth() + 1) + "月" + jst.getUTCDate() + "日 " +
+        pad2(jst.getUTCHours()) + ":" + pad2(jst.getUTCMinutes());
+    }
+    return "更新：" + [by, when].filter(Boolean).join(" ");
+  }
+  /* 手動編集の記録：更新者名（空なら時刻だけ）と時刻を付けたコピーを返す */
+  function touchEvent(ev, name, now) {
+    var copy = {};
+    Object.keys(ev || {}).forEach(function (k) { copy[k] = ev[k]; });
+    copy.updatedBy = typeof name === "string" ? name.trim() : "";
+    copy.updatedAt = (now || new Date()).toISOString();
+    return copy;
+  }
+  /*
+   * 旧形式データの補完（v1.1）：新項目がなければ既定値を入れ、
+   * 一時項目（groupColor など _ や取り込み専用）は取り除いたコピーを返す。
+   * 既存の項目はそのまま残す（データが消えない）。
+   */
+  function normalizeEvent(ev) {
+    var copy = {};
+    Object.keys(ev || {}).forEach(function (k) {
+      if (k === "groupColor" || k.charAt(0) === "_") return;
+      copy[k] = ev[k];
+    });
+    copy.group = groupOf(copy);
+    copy.status = statusOf(copy);
+    copy.participation = participationOf(copy);
+    copy.updatedBy = updatedByOf(copy);
+    copy.updatedAt = updatedAtMs(copy) === null ? "" : copy.updatedAt;
+    copy.uid = typeof copy.uid === "string" ? copy.uid.trim() : "";
+    return copy;
+  }
+  /* グループ色の設定を正規化：{グループ名: 色キー}。不正な色キーは落とす */
+  function normalizeGroupColors(obj) {
+    var out = {};
+    if (!obj || typeof obj !== "object") return out;
+    Object.keys(obj).forEach(function (name) {
+      var key = String(name).trim();
+      if (key && Object.prototype.hasOwnProperty.call(EVENT_COLORS, obj[name])) {
+        out[key] = obj[name];
+      }
+    });
+    return out;
+  }
+  function normalizeHiddenGroups(list) {
+    var seen = {}, out = [];
+    (Array.isArray(list) ? list : []).forEach(function (name) {
+      var key = typeof name === "string" ? name.trim() : "";
+      if (key && !seen[key]) { seen[key] = true; out.push(key); }
+    });
+    return out;
+  }
+  /* 予定一覧からグループ一覧 [{name, count}]（名前順） */
+  function groupsOf(events) {
+    var counts = {};
+    (events || []).forEach(function (ev) {
+      var g = groupOf(ev);
+      if (g) counts[g] = (counts[g] || 0) + 1;
+    });
+    return Object.keys(counts).sort().map(function (name) {
+      return { name: name, count: counts[name] };
+    });
+  }
+  function groupColorKeyFor(ev, groupColors) {
+    var g = groupOf(ev);
+    if (!g) return "";
+    var colors = normalizeGroupColors(groupColors);
+    return colors[g] || "";
+  }
+  /* 実効色：予定ごとの色指定 ＞ グループ色 ＞ 種類の色（上の優先順位） */
+  function effectiveColorFor(ev, groupColors) {
+    var key = colorKeyFor(ev);
+    if (key !== "auto") return EVENT_COLORS[key];
+    var gk = groupColorKeyFor(ev, groupColors);
+    if (gk) return EVENT_COLORS[gk];
+    return KIND_COLORS[kindKeyFor(ev)];
+  }
+  function isGroupHidden(ev, hiddenGroups) {
+    var g = groupOf(ev);
+    return !!g && normalizeHiddenGroups(hiddenGroups).indexOf(g) >= 0;
+  }
+  /* 表示対象だけに絞る（グループなしは常に出る） */
+  function visibleEvents(events, hiddenGroups) {
+    var hidden = normalizeHiddenGroups(hiddenGroups);
+    if (!hidden.length) return (events || []).slice();
+    return (events || []).filter(function (ev) {
+      return hidden.indexOf(groupOf(ev)) < 0;
+    });
+  }
+  /*
+   * 受け取った.icsのグループ色を自分の設定へ取り込む（v1.1）。
+   * まだ色が決まっていないグループだけ、送り手の色を採用する。
+   * 自分で決めた色は上書きしない（グループ色は自分の端末で固定）。
+   */
+  function mergeGroupColors(current, incomingEvents) {
+    var out = normalizeGroupColors(current);
+    (incomingEvents || []).forEach(function (ev) {
+      var g = groupOf(ev);
+      if (g && !out[g] &&
+          Object.prototype.hasOwnProperty.call(EVENT_COLORS, ev.groupColor)) {
+        out[g] = ev.groupColor;
+      }
+    });
+    return out;
   }
 
   /* ---------- 例外日・開始終了（v0.11） ----------
@@ -481,12 +638,12 @@
    */
   function notifyButtonLabel(ev) { return hasNotify(ev) ? "🔔" : "🔔❌"; }
   function toggledNotify(ev) { return hasNotify(ev) ? "off" : "on"; }
-  function buildICS(events, now) {
+  function buildICS(events, now, groupColors) {
     var stamp = (now || new Date()).toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
     var lines = [
       "BEGIN:VCALENDAR",
       "VERSION:2.0",
-      "PRODID:-//hiro//kumakoyomi v1.0//JA",
+      "PRODID:-//hiro//kumakoyomi v1.1//JA",
       "CALSCALE:GREGORIAN",
       "BEGIN:VTIMEZONE",
       "TZID:Asia/Tokyo",
@@ -501,7 +658,7 @@
     (events || []).forEach(function (ev) {
       var icon = iconFor(ev);
       lines.push("BEGIN:VEVENT");
-      lines.push("UID:" + (ev.id || "event") + "@kumakoyomi");
+      lines.push("UID:" + (ev.uid || (ev.id || "event") + "@kumakoyomi"));
       lines.push("DTSTAMP:" + stamp);
       /*
        * 開始・終了（v0.11）：endDate / endTime があれば DTEND に反映する。
@@ -550,6 +707,28 @@
       /* 予定ごとの色（v0.5）：auto以外だけ独自プロパティで残す */
       var colorKey = colorKeyFor(ev);
       if (colorKey !== "auto") lines.push("X-KUMAKOYOMI-COLOR:" + colorKey);
+      /*
+       * グループ・仮／確定・参加・更新者（v1.1）：
+       * グループ名は標準の CATEGORIES、仮／確定は標準の STATUS、
+       * 更新時刻は標準の LAST-MODIFIED（UTC）で表す。
+       * 参加状態・更新者名・グループ色は標準に無いので X-KUMAKOYOMI-* で残す。
+       */
+      var group = groupOf(ev);
+      if (group) lines.push("CATEGORIES:" + escapeText(group));
+      lines.push("STATUS:" + (statusOf(ev) === "tentative" ? "TENTATIVE" : "CONFIRMED"));
+      var participation = participationOf(ev);
+      if (participation) {
+        lines.push("X-KUMAKOYOMI-PARTICIPATION:" + participation.toUpperCase());
+      }
+      var gColorKey = groupColorKeyFor(ev, groupColors);
+      if (group && gColorKey) lines.push("X-KUMAKOYOMI-GROUP-COLOR:" + gColorKey);
+      var updMs = updatedAtMs(ev);
+      if (updMs !== null) {
+        lines.push("LAST-MODIFIED:" + new Date(updMs).toISOString()
+          .replace(/[-:]/g, "").replace(/\.\d{3}/, ""));
+      }
+      var updBy = updatedByOf(ev);
+      if (updBy) lines.push("X-KUMAKOYOMI-UPDATED-BY:" + escapeText(updBy));
       alarmDaysFor(ev).forEach(function (days) {
         lines.push("BEGIN:VALARM");
         lines.push("ACTION:DISPLAY");
@@ -719,6 +898,41 @@
       } else if (name === "X-KUMAKOYOMI-COLOR") {
         var ck = value.trim().toLowerCase();
         cur.color = Object.prototype.hasOwnProperty.call(EVENT_COLORS, ck) ? ck : "auto";
+      } else if (name === "UID") {
+        cur.uid = value.trim();
+      } else if (name === "CATEGORIES") {
+        /* 複数ある場合は先頭をグループ名とする（\, は区切りではない） */
+        var parts = [], buf = "";
+        for (var ci = 0; ci < value.length; ci++) {
+          if (value[ci] === "\\" && ci + 1 < value.length) {
+            buf += value[ci] + value[ci + 1]; ci++;
+          } else if (value[ci] === ",") { parts.push(buf); buf = ""; }
+          else buf += value[ci];
+        }
+        parts.push(buf);
+        cur.group = unescapeText(parts[0] || "").trim();
+      } else if (name === "STATUS") {
+        cur.status = value.trim().toUpperCase() === "TENTATIVE"
+          ? "tentative" : "confirmed";
+      } else if (name === "X-KUMAKOYOMI-PARTICIPATION") {
+        var pv = value.trim().toLowerCase();
+        cur.participation = pv === "yes" || pv === "no" || pv === "maybe" ? pv : "";
+      } else if (name === "X-KUMAKOYOMI-GROUP-COLOR") {
+        var gck = value.trim().toLowerCase();
+        if (Object.prototype.hasOwnProperty.call(EVENT_COLORS, gck)) {
+          cur.groupColor = gck;
+        }
+      } else if (name === "LAST-MODIFIED") {
+        var lm = parseIcsDateTime(value);
+        if (lm && lm.time) {
+          /* parseIcsDateTime は UTC(Z) を JST に換算済み。ISO(UTC)へ戻す */
+          var lmMs = Date.UTC(+lm.date.slice(0, 4), +lm.date.slice(5, 7) - 1,
+            +lm.date.slice(8, 10), +lm.time.slice(0, 2), +lm.time.slice(3, 5)) -
+            9 * 3600000;
+          cur.updatedAt = new Date(lmMs).toISOString();
+        }
+      } else if (name === "X-KUMAKOYOMI-UPDATED-BY") {
+        cur.updatedBy = unescapeText(value).trim();
       }
     });
     events.forEach(function (ev) {
@@ -731,6 +945,12 @@
       ev.notifyTime = restoreNotifyTime(ev);
       if (!ev.color) ev.color = "auto";
       if (!ev.location) ev.location = "";
+      ev.group = groupOf(ev);
+      ev.status = statusOf(ev);
+      ev.participation = participationOf(ev);
+      ev.updatedBy = updatedByOf(ev);
+      if (updatedAtMs(ev) === null) ev.updatedAt = "";
+      if (typeof ev.uid !== "string") ev.uid = "";
       ev.exdates = exdatesOf({ exdates: ev._exdates || [] });
       /*
        * 終了の復元（v0.11）：終日のDTENDは排他的なので前日が終了日。
@@ -857,7 +1077,9 @@
     return (events || []).filter(function (ev) {
       return String(ev.title || "").toLowerCase().indexOf(q) >= 0 ||
         String(ev.note || "").toLowerCase().indexOf(q) >= 0 ||
-        String(ev.location || "").toLowerCase().indexOf(q) >= 0;
+        String(ev.location || "").toLowerCase().indexOf(q) >= 0 ||
+        groupOf(ev).toLowerCase().indexOf(q) >= 0 ||
+        updatedByOf(ev).toLowerCase().indexOf(q) >= 0;
     }).slice().sort(function (a, b) {
       if (a.date !== b.date) return a.date < b.date ? -1 : 1;
       var ta = a.time || "", tb = b.time || "";
@@ -887,10 +1109,142 @@
     return { accepted: accepted, duplicates: duplicates };
   }
 
+
+  /*
+   * 変更の受け取り（v1.1、本人の決定「選択方式」）：
+   * 同じ予定（UIDが一致）の変更を受け取った時は、自動で上書きせず、
+   * 変更内容を見せて「上書きする／しない」を選べる形にする。
+   * planImport は取り込みを3つに仕分けるだけ（データは変えない）：
+   *   added      … 新規（そのまま追加してよい）
+   *   conflicts  … 同じUIDで内容が違う（確認が要る。changes に変更点）
+   *   duplicates … 同じUIDで内容も同じ、または従来の重複（飛ばす）
+   * UIDが無い予定は従来どおり「同じ予定名・開始日・開始時刻」で重複判定する。
+   */
+  function uidOf(ev) {
+    return ev && typeof ev.uid === "string" ? ev.uid.trim() : "";
+  }
+  /* 受け取った予定が既存のどれと同じ予定か（UID一致）。なければ null */
+  function matchByUid(existingEvents, incoming) {
+    var uid = uidOf(incoming);
+    if (!uid) return null;
+    var found = null;
+    (existingEvents || []).forEach(function (ev) {
+      if (found) return;
+      if (uidOf(ev) === uid || uid === (ev.id || "") + "@kumakoyomi") found = ev;
+    });
+    return found;
+  }
+  var REPEAT_LABELS = { none: "なし", daily: "毎日", weekly: "毎週",
+                        monthly: "毎月", yearly: "毎年" };
+  function fieldText(ev, field) {
+    switch (field) {
+      case "title": return String(ev.title || "");
+      case "date": return ev.date || "";
+      case "time": return ev.time || "終日";
+      case "endDate": return endDateOf(ev) || "（なし）";
+      case "endTime": return validTime(ev.endTime) || "（なし）";
+      case "location": return ev.location || "（なし）";
+      case "repeat": return REPEAT_LABELS[ev.repeat] || "なし";
+      case "repeatUntil": return ev.repeatUntil || "（なし）";
+      case "kind": return kindLabel(ev);
+      case "note": return ev.note || "（なし）";
+      case "color": return colorKeyFor(ev) === "auto" ? "自動" : colorKeyFor(ev);
+      case "group": return groupOf(ev) || "（なし）";
+      case "status": return statusLabel(ev);
+      case "participation": return participationLabel(ev) || "（未選択）";
+      case "exdates": return exdatesOf(ev).join("、") || "（なし）";
+      case "notify": {
+        var days = alarmDaysFor(ev);
+        return days.length
+          ? days.map(function (d) { return d + "日前"; }).join("・") +
+            " " + alarmTimeFor(ev)
+          : "なし";
+      }
+    }
+    return "";
+  }
+  var DIFF_FIELDS = [
+    ["title", "予定名"], ["date", "開始日"], ["time", "開始時刻"],
+    ["endDate", "終了日"], ["endTime", "終了時刻"], ["location", "場所"],
+    ["repeat", "繰り返し"], ["repeatUntil", "繰り返しの終了日"],
+    ["kind", "種類"], ["note", "メモ"], ["color", "色"],
+    ["group", "グループ"], ["status", "仮／確定"],
+    ["participation", "参加"], ["exdates", "この回だけ削除"],
+    ["notify", "通知"]
+  ];
+  /*
+   * 既存と受け取った予定の変更点 [{field, label, before, after}]。
+   * 通知は「自動→あり／なし」の変換で見かけが変わるため、鳴り方
+   * （何日前の何時か）で比べる。更新者・更新時刻だけの違いは変更としない。
+   */
+  function diffEvents(existing, incoming) {
+    var changes = [];
+    DIFF_FIELDS.forEach(function (pair) {
+      var before = fieldText(existing, pair[0]);
+      var after = fieldText(incoming, pair[0]);
+      if (before !== after) {
+        changes.push({ field: pair[0], label: pair[1],
+                       before: before, after: after });
+      }
+    });
+    return changes;
+  }
+  function planImport(existingEvents, incoming) {
+    var pool = (existingEvents || []).slice();
+    var added = [], conflicts = [], duplicates = 0;
+    (incoming || []).forEach(function (ev) {
+      var same = matchByUid(pool, ev);
+      if (same) {
+        var changes = diffEvents(same, ev);
+        if (changes.length) {
+          conflicts.push({ existing: same, incoming: ev, changes: changes });
+        } else duplicates++;
+        return;
+      }
+      var dup = pool.some(function (e) { return isDuplicateEvent(e, ev); });
+      if (dup) { duplicates++; return; }
+      added.push(ev);
+      pool.push(ev);
+    });
+    return { added: added, conflicts: conflicts, duplicates: duplicates };
+  }
+  /*
+   * 仕分け結果を適用した新しい予定配列を返す（元の配列は変えない）。
+   * acceptIds：上書きしてよい既存予定のID一覧（確認で「上書きする」を選んだ分）。
+   * 上書きしても既存のIDは保つ（済みチェックの記録が切れないため）。
+   * newIdFn：新規追加分にIDを付ける関数（省略時はそのまま）。
+   */
+  function applyImport(existingEvents, plan, acceptIds, newIdFn) {
+    var accept = {};
+    (acceptIds || []).forEach(function (id) { accept[id] = true; });
+    var byExistingId = {};
+    (plan.conflicts || []).forEach(function (c) {
+      if (accept[c.existing.id]) byExistingId[c.existing.id] = c.incoming;
+    });
+    var out = (existingEvents || []).map(function (ev) {
+      var incoming = byExistingId[ev.id];
+      if (!incoming) return ev;
+      var merged = normalizeEvent(incoming);
+      merged.id = ev.id;
+      if (!merged.uid) merged.uid = uidOf(ev);
+      /* 更新情報が受け取った側に無ければ、既存のものを残す */
+      if (!merged.updatedBy) merged.updatedBy = updatedByOf(ev);
+      if (!merged.updatedAt) merged.updatedAt = ev.updatedAt || "";
+      return merged;
+    });
+    (plan.added || []).forEach(function (ev) {
+      var copy = normalizeEvent(ev);
+      if (newIdFn) copy.id = newIdFn();
+      out.push(copy);
+    });
+    return out;
+  }
+
   /* ---------- バージョンの履歴（v0.9、使い方タブに表示） ----------
      利用者向けの言葉で、新しい順。版を上げたら先頭に1件足し、VERSION も合わせる。 */
-  var VERSION = "v1.0";
+  var VERSION = "v1.1";
   var VERSION_HISTORY = [
+    { version: "v1.1", text: "グループ（名前は自由入力、グループごとに色を固定、表示・非表示の切り替え）、仮／確定、参加／不参加／確認中、更新した人と時刻を追加。同じ予定の変更を受け取った時は、自動で上書きせず変更内容を見せて選べるようにした。" },
     { version: "v1.0", text: "正式版。有料記事『やることを把握できなくなったので、Museの予定だけを入れる『くま暦』無料アプリを作った』公開に合わせて。" },
     { version: "v0.26", text: "使い方に「機種変更の時の移し方」を追加。.icsで移るもの（予定・色・通知の鳴り方）と移らないもの（済みの記録・表示設定）を正直に書いた。" },
     { version: "v0.25", text: "使い方に「くま暦と純正カレンダーのすみ分け」を追加。済みチェックはくま暦の中だけの印で純正には反映されないこと、2つが自動でつながる仕組みはないことを正直に書いた。" },
@@ -944,7 +1298,21 @@
     notifyTimeFor: notifyTimeFor, alarmTimeFor: alarmTimeFor,
     triggerBefore: triggerBefore, deleteEvent: deleteEvent,
     holidaysOfYear: holidaysOfYear, holidayName: holidayName,
-    kindLabel: kindLabel, searchEvents: searchEvents
+    kindLabel: kindLabel, searchEvents: searchEvents,
+    groupOf: groupOf, statusOf: statusOf, statusLabel: statusLabel,
+    participationOf: participationOf, participationLabel: participationLabel,
+    PARTICIPATION_LABELS: PARTICIPATION_LABELS,
+    updatedByOf: updatedByOf, updatedAtMs: updatedAtMs,
+    updatedLabel: updatedLabel, touchEvent: touchEvent,
+    normalizeEvent: normalizeEvent,
+    normalizeGroupColors: normalizeGroupColors,
+    normalizeHiddenGroups: normalizeHiddenGroups,
+    groupsOf: groupsOf, groupColorKeyFor: groupColorKeyFor,
+    effectiveColorFor: effectiveColorFor,
+    isGroupHidden: isGroupHidden, visibleEvents: visibleEvents,
+    mergeGroupColors: mergeGroupColors,
+    uidOf: uidOf, matchByUid: matchByUid, diffEvents: diffEvents,
+    planImport: planImport, applyImport: applyImport
   };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   global.KumaKoyomi = api;
