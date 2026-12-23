@@ -10,7 +10,7 @@
 <meta name="theme-color" content="#f0dcbc" />
 <title>くま暦</title>
 <style>
-  /* くま暦 v1.1
+  /* くま暦 v1.1.1
      配色は家族ルック：背景は白、カードは「くまカラー」#f0dcbc、文字 #3a352d、アクセント #8c4a12。
      種類ごとの文字色（logic.js KIND_COLORS）：毎日#8C4A12／毎週#1256A0／毎月#1B6B3A／
      不定期#6A1B9A／期限#B71C1C／最終#AD1457。全色、白地とくまカラー地の両方で4.5:1以上。
@@ -60,6 +60,13 @@
   .howto-sec:first-of-type{margin-top:2px}
   .howto-sec h3{font-size:13.5px;margin:0 0 2px;color:#8C4A12}
   .howto-sec p{margin:0;font-size:13.5px;color:#3A352D}
+  /* コピペ用プロンプトひな形（v1.1.1）：白地＋固定文字色、長押しで選択しやすく */
+  .howto-prompt{
+    background:#FFFFFF;color:#3A352D;border:1px solid #C9B98F;border-radius:10px;
+    padding:10px;margin:6px 0 0;font-size:12.5px;line-height:1.6;font-family:inherit;
+    white-space:pre-wrap;word-break:break-word;
+    user-select:text;-webkit-user-select:text;
+  }
   .history{margin:0;padding:0;list-style:none}
   .history li{display:flex;gap:8px;padding:5px 0;font-size:13px;color:#3A352D}
   .history li + li{border-top:1px solid #DECFA6}
@@ -331,6 +338,7 @@
     .howto{color:#3A352D}
     .howto-sec h3{color:#8C4A12}
     .howto-sec p{color:#3A352D}
+    .howto-prompt{background:#FFFFFF;color:#3A352D;border-color:#C9B98F}
     .history li{color:#3A352D;border-color:#DECFA6}
     .history .hv{color:#8C4A12}
     .notice-card{background:#FFF6DE;color:#3A352D;border-color:#8C4A12}
@@ -397,7 +405,7 @@
   <header class="top">
     <h1>くま暦<span class="bear-c" role="img" aria-label="くまま"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6.8" cy="5.4" r="2.7" fill="currentColor"/><circle cx="17.2" cy="5.4" r="2.7" fill="currentColor"/><path d="M12 20.8c-4.3 0-7-2.6-7-6.2C5 10.7 8.1 7.5 12 7.5s7 3.2 7 7.1c0 3.6-2.7 6.2-7 6.2Z" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linejoin="round"/><circle cx="9.4" cy="13.3" r="1.1" fill="currentColor"/><circle cx="14.6" cy="13.3" r="1.1" fill="currentColor"/><path d="M10.1 16.2c.6.5 1.2.8 1.9.8s1.3-.3 1.9-.8" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/></svg></span></h1>
     <p class="tagline">このアプリは無料です。<br />有料記事の購入者向けです。<br />URLの転載・再配布はご遠慮ください</p>
-    <span class="ver">v1.1</span>
+    <span class="ver">v1.1.1</span>
   </header>
 
   <nav class="tabs" id="tabs">
@@ -1071,6 +1079,38 @@
        "同じ予定の変更が入った.icsを読み込むと、自動では上書きしません。" +
        "何が変わったかを見せて、「上書きする／しない」を1件ずつ選べます。" +
        "新しい予定はそのまま追加され、内容が同じ予定は重複として飛ばします。"],
+      ["Museに頼む時のプロンプト（統一ひな形）",
+       "グループ入りの予定ファイルを自分のMuseに作らせる時は、頼み方を統一しておくと困りません。" +
+       "グループ名の表記が違うと別グループになり、同じ予定でもUIDが違うと変更として扱われず重複になります。" +
+       "色も決まった色名で指定します。\n" +
+       "最初に決めること（初期設定）は3つだけです。\n" +
+       "1. グループ名（表記を固定する。例：「家族」「チェ輪」）\n" +
+       "2. グループの色（茶・青・緑・紫・赤・桃・通常から1つ）\n" +
+       "3. 自分の名前（更新した人として残る名前）\n" +
+       "一度決めたら毎回同じものを使ってください。変えると別グループ・別人として扱われます。\n" +
+       "下のひな形をコピーして自分のMuseに貼り、【】の中を決めた3つに書き換えて、入れる予定を書き足してください。",
+       "くま暦に入れる予定ファイル（.ics）を作ってください。\n" +
+       "\n" +
+       "【最初に決めた3つ】\n" +
+       "・グループ名：【家族】\n" +
+       "・グループの色：【青】（茶・青・緑・紫・赤・桃・通常のどれか）\n" +
+       "・自分の名前：【ひろ】\n" +
+       "\n" +
+       "【入れる予定】\n" +
+       "・【予定名・日時・場所などをここに書く】\n" +
+       "\n" +
+       "【作り方の約束】\n" +
+       "・グループ名は毎回同じ表記で書く（表記が違うと別グループになる）\n" +
+       "・グループは CATEGORIES に書く\n" +
+       "・グループの色は X-KUMAKOYOMI-GROUP-COLOR に、茶=brown、青=blue、緑=green、紫=purple、赤=red、桃=pink、通常=normal で書く\n" +
+       "・同じ予定を変更する時はUIDを変えない。新しい予定は新しいUIDを付ける（UIDが違うと変更ではなく重複になる）\n" +
+       "・仮／確定は STATUS（仮=TENTATIVE、確定=CONFIRMED）\n" +
+       "・参加／不参加／確認中は X-KUMAKOYOMI-PARTICIPATION（参加=YES、不参加=NO、確認中=MAYBE）\n" +
+       "・更新した人の名前は X-KUMAKOYOMI-UPDATED-BY に上の自分の名前、更新時刻は LAST-MODIFIED に今の時刻\n" +
+       "・時刻は Asia/Tokyo で書く\n" +
+       "・通知は必要なものだけ付ける\n" +
+       "・予定名は具体的に書く（「予定」だけにしない）\n" +
+       "・受信のみのもの（知らせを受けるだけのもの）は入れない。自分が動く予定だけ"],
       ["祝日",
        "祝日は月カレンダーなどに表示されます。いらない時は「データ」タブで表示をオフにできます。"],
       ["編集・複製・削除",
@@ -1082,7 +1122,10 @@
        "文字サイズ（標準／大きめ）を選べます。"]
     ];
     var html = '<section class="card"><h2>使い方</h2>' + secs.map(function (sec) {
-      return '<div class="howto-sec"><h3>' + esc(sec[0]) + "</h3><p>" + esc(sec[1]) + "</p></div>";
+      var out = '<div class="howto-sec"><h3>' + esc(sec[0]) + "</h3><p>" +
+        esc(sec[1]).replace(/\n/g, "<br />") + "</p>";
+      if (sec[2]) out += '<pre class="howto-prompt">' + esc(sec[2]) + "</pre>";
+      return out + "</div>";
     }).join("") + "</section>";
     html += '<section class="card"><h2>バージョンの履歴</h2><ul class="history">' +
       K.VERSION_HISTORY.map(function (h) {
